@@ -46,7 +46,7 @@ Claude Code is Anthropic's agentic coding tool that lives in your terminal. Unli
 
 ### Why Claude Code?
 
-It reads your whole project, runs commands and tests itself, coordinates changes across many files, and keeps up with your latest edits and git history. Cursor, Windsurf and Copilot agents are solid tools, but if you want the sharpest one in the shed, this is it.
+Cursor, Windsurf and Copilot agents are solid tools, but if you want the sharpest one in the shed, this is it.
 
 ### Terminal vs IDE Extension
 
@@ -308,7 +308,7 @@ As a CLAUDE.md grows, split it into focused files:
 Claude makes mistake → You fix it → Update CLAUDE.md → Never happens again
 ```
 
-This is **compounding engineering**: each fix makes all future work better. Keep the entries short and specific, for example "Use fetch() instead of the deprecated request library" or "NEVER commit directly to main. Always create a feature branch first".
+This is **compounding engineering**: each fix makes all future work better. Keep the entries short and specific, for example "Use fetch() instead of the deprecated request library" or "Use camelCase for variables, PascalCase for components".
 
 ### Scaffolding: Your Project Factory
 
@@ -397,9 +397,9 @@ Long conversations accumulate assumptions that become problems. You rename `util
 
 ### Persisting Context Across Sessions
 
-Context resets when you start a new chat, but **files persist**. Keep a progress file with what's done, what's next, and any blockers:
+Context resets when you start a new chat, but **files persist**. Ask Claude once to create a `PROGRESS.md` with what's done and what's next. Then:
 
-- **End a session** with `/update`, a [skill included in this repo](.claude/skills/update/SKILL.md) that logs the session in `PROGRESS.md`.
+- **End a session** with `/update`, a [skill included in this repo](.claude/skills/update/SKILL.md) that logs the session in that file. To use it in another project, copy its folder into that project's `.claude/skills/`.
 - **Start the next one** with "Read PROGRESS.md and continue where we left off".
 
 **When in doubt, start fresh.** Re-explaining a task takes seconds; untangling work built on stale assumptions doesn't.
@@ -605,6 +605,8 @@ Skills are reusable instructions that extend Claude's capabilities. They can be 
 
 At startup Claude sees only skill names and descriptions. The full content loads when you or Claude invoke the skill, and stays in context for the rest of the session. This "progressive disclosure" keeps your context lean until expertise is actually needed.
 
+> ⚠️ Skill descriptions share a budget of about 1% of the context window. If you have many skills, the descriptions of those you use least may be dropped. Run `/doctor` to see what they cost.
+
 ### Creating Skills
 
 The easiest way is to ask: "Create a skill for reviewing pull requests". To write one yourself, create a folder in one of these places:
@@ -651,10 +653,10 @@ When reviewing code:
 | -------------------------- | -------------------------------------------------------- | ---------------------------- |
 | `name`                     | Creates `/name` command                                  | `code-review`                |
 | `description`              | When to auto-trigger                                     | `Review code for quality...` |
-| `allowed-tools`            | Pre-approve tools, so they run without a prompt          | `Read, Grep, Glob`           |
+| `allowed-tools`            | Pre-approve tools, so they run without a prompt          | `Bash(git add *) Bash(git commit *)` |
 | `disallowed-tools`         | Block tools while the skill is active                    | `Write, Edit`                |
 | `model`                    | Use specific model                                       | `sonnet`, `opus`, `haiku`    |
-| `effort`                   | Pin reasoning effort for this skill                      | `low`, `medium`, `high`, `xhigh` |
+| `effort`                   | Pin reasoning effort for this skill                      | `low`, `medium`, `high`, `xhigh`, `max` |
 | `argument-hint`            | Shown in autocomplete after `/name`                      | `[file-path]`                |
 | `disable-model-invocation` | User-only — no auto-trigger                              | `true`                       |
 | `user-invocable`           | Set `false` to hide from `/` menu (background knowledge) | `false`                      |
@@ -686,14 +688,14 @@ Summarize the changes above and suggest a PR title.
 
 ### Bundled Skills
 
-Claude Code ships with skills of its own. A few worth knowing:
+Claude Code ships with skills and one workflow of its own. A few worth knowing:
 
-| Skill                       | What It Does                                                                                          |
+| Command                     | What It Does                                                                                          |
 | --------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `/code-review`              | Reviews your diff or a PR for correctness bugs; `--fix` applies the findings                          |
 | `/simplify`                 | Reviews changed code for reuse, simplicity and efficiency, and applies the fixes. Doesn't hunt for bugs |
 | `/batch <instruction>`      | Splits a large change into 5–30 units and runs one background agent per unit, each in its own worktree |
-| `/deep-research <question>` | Fans out web searches, cross-checks sources and returns a cited report (see [Dynamic Workflows](#dynamic-workflows)) |
+| `/deep-research <question>` | A workflow, not a skill: fans out web searches, cross-checks sources and returns a cited report (see [Dynamic Workflows](#dynamic-workflows)) |
 
 ### Included Skills
 
@@ -1496,7 +1498,7 @@ Spawn three reviewers:
 Have them each review and report findings.
 ```
 
-Teammates load your CLAUDE.md, MCP servers and skills, but not the lead's conversation, so put what they need in the prompt. Start with about three, and give each one different files to avoid overwrites.
+Teammates load your CLAUDE.md, MCP servers and skills, but not the lead's conversation, so put what they need in the prompt. For risky work, have teammates plan first. Start with three to five, and give each one different files to avoid overwrites.
 
 See the [Agent Teams documentation](https://code.claude.com/docs/en/agent-teams) for display modes, hooks, and current limitations.
 
