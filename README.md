@@ -490,7 +490,7 @@ Long conversations accumulate assumptions that become problems:
 
 > 💡 **/clear keeps your rules.** It wipes chat history but does NOT forget what's in CLAUDE.md. Your project configuration stays intact—only the conversation resets.
 
-> ⚠️ **Auto-compaction:** Claude Code compacts automatically (near 400K tokens by default on current 1M-window models—see [Settings Optimization](#settings-optimization) to trigger it earlier). This can interrupt your flow—use `/clear` proactively between tasks to avoid it.
+> ⚠️ **Auto-compaction:** Claude Code compacts automatically as you approach the context limit (95% by default—see [Settings Optimization](#settings-optimization) to trigger it earlier). This can interrupt your flow—use `/clear` proactively between tasks to avoid it.
 
 ### /compact vs /clear
 
@@ -1603,10 +1603,10 @@ Claude defaults to reading **25,000 tokens** per file. Most source files are wel
 
 #### Earlier Context Compaction
 
-Claude automatically compacts (summarizes and compresses) the conversation near **400K tokens** by default on current 1M-window models. The problem is that output quality can start degrading before that threshold — Claude is already struggling with a bloated context by the time compaction kicks in. Lowering the window (minimum 100K tokens) triggers compaction earlier, keeping the working context cleaner.
+Claude automatically compacts (summarizes and compresses) the conversation when it reaches **95%** of the context window. The problem is that output quality can start degrading before that threshold — Claude is already struggling with a bloated context by the time compaction kicks in. Lowering this triggers compaction earlier, keeping the working context cleaner.
 
 ```json
-"autoCompactWindow": 200000
+"autoCompactPercentageOverride": 75
 ```
 
 #### Disable Git Attribution
@@ -1634,7 +1634,7 @@ Claude deletes conversation history after **30 days** by default. If you want to
 | -------------------------------- | ------------- | ------------------------------ |
 | `terminalOutputLimit`            | 30,000 chars  | `150000`                       |
 | `fileTokenLimit`                 | 25,000 tokens | `100000`                       |
-| `autoCompactWindow`              | ~400K tokens  | `200000`                       |
+| `autoCompactPercentageOverride`  | 95%           | `75`                           |
 | `attribution`                    | Enabled       | `{"commit": "", "pr": ""}`     |
 | `cleanupPeriodDays`              | 30 days       | `365` (or `0` to disable)      |
 
@@ -1644,7 +1644,7 @@ All five together in `~/.claude/settings.json`:
 {
   "terminalOutputLimit": 150000,
   "fileTokenLimit": 100000,
-  "autoCompactWindow": 200000,
+  "autoCompactPercentageOverride": 75,
   "attribution": {
     "commit": "",
     "pr": ""
