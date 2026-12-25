@@ -46,16 +46,7 @@ Claude Code is Anthropic's agentic coding tool that lives in your terminal. Unli
 
 ### Why Claude Code?
 
-Since its release, Claude Code has been widely regarded as the most capable AI development tool available. Others have tried to replicate it—Cursor, Windsurf, Copilot agents—and they're solid tools, but they're not Claude Code.
-
-If you want the sharpest tool in the shed, this is it.
-
-| Capability                  | What It Means                                                  |
-| --------------------------- | -------------------------------------------------------------- |
-| **Full Codebase Awareness** | Reads your entire project structure, dependencies, and context |
-| **Actually Executes**       | Runs tests, fixes bugs, creates commits—not just suggestions   |
-| **Multi-File Operations**   | Coordinated changes across files while maintaining consistency |
-| **Real-Time Context**       | Stays updated with your latest changes and git history         |
+It reads your whole project, runs commands and tests itself, coordinates changes across many files, and keeps up with your latest edits and git history. Cursor, Windsurf and Copilot agents are solid tools, but if you want the sharpest one in the shed, this is it.
 
 ### Terminal vs IDE Extension
 
@@ -285,74 +276,31 @@ CLAUDE.md is a special configuration file that gives Claude persistent knowledge
 
 ### The Memory Hierarchy
 
-Claude Code loads memory files in order. **Later files override earlier ones:**
+Claude Code loads memory files from the broadest scope to the most specific. **All of them are combined; none replaces another.** If two files conflict, Claude may follow either one, so keep them consistent:
 
-<div align="center">
+| Load Order | Level             | Location                                             | Purpose                                   |
+| ---------- | ----------------- | ---------------------------------------------------- | ----------------------------------------- |
+| 1 (first)  | **Enterprise**    | `/etc/claude-code/CLAUDE.md` on Linux (varies by OS) | Org-wide policies (set by IT)             |
+| 2          | **User**          | `~/.claude/CLAUDE.md`, `~/.claude/rules/*.md`        | Your personal standards for ALL projects  |
+| 3          | **Project**       | `./CLAUDE.md` or `./.claude/CLAUDE.md`, `./.claude/rules/*.md` | Team-shared project instructions |
+| 4 (last)   | **Local**         | `./CLAUDE.local.md` (gitignore it)                   | Your private notes for this project       |
 
-![Memory Hierarchy](images/memory-hierarchy.png)
-
-</div>
-
-| Load Order | Level             | Location                                         | Purpose                                   |
-| ---------- | ----------------- | ------------------------------------------------ | ----------------------------------------- |
-| 1 (first)  | **Enterprise**    | Managed settings or `/etc/claude-code/CLAUDE.md` | Org-wide policies (set by IT)             |
-| 2          | **User**          | `~/.claude/CLAUDE.md`                            | Your personal standards for ALL projects  |
-| 3          | **User Rules**    | `~/.claude/rules/*.md`                           | Modular personal rules                    |
-| 4          | **Project**       | `./CLAUDE.md` or `./.claude/CLAUDE.md`           | Team-shared project instructions          |
-| 5          | **Project Rules** | `./.claude/rules/*.md`                           | Modular project rules (with glob scoping) |
-| 6 (last)   | **Local**         | `./CLAUDE.local.md`                              | Overrides all above                       |
-
-> 📝 **Nested Discovery:** Claude also finds CLAUDE.md files in subdirectories. When working in `src/api/`, it loads both `./CLAUDE.md` and `./src/api/CLAUDE.md` automatically.
+> 📝 **Nested Discovery:** Claude also finds CLAUDE.md files in subdirectories, and loads each one when it first works with a file there.
 
 ### Quick Setup Commands
 
-| Command   | Purpose                                                |
-| --------- | ------------------------------------------------------ |
-| `/init`   | Generate a starter CLAUDE.md by analyzing your project |
-| `/memory` | Open any memory file in your editor                    |
-| `#`       | Quick-add a rule during a session                      |
+Run `/init` to generate a starter CLAUDE.md from your project, and `/memory` to open any memory file in your editor.
 
 ### Global vs Project CLAUDE.md
 
-| Global (`~/.claude/CLAUDE.md`)        | Project (`./CLAUDE.md`)         |
-| ------------------------------------- | ------------------------------- |
-| Your personal preferences             | This project's architecture     |
-| Security rules (never commit secrets) | Team conventions                |
-| Default project structures            | Project-specific commands       |
-| Tools you always use                  | Environment setup for this repo |
+Put what is true of **you** in the global file: personal preferences, security rules, tools you always use. Put what is true of **the repo** in the project file: architecture, team conventions, commands, environment setup. Aim for under 200 lines per file, because every line is loaded into every session.
 
-### The Rules Directory
+### Rules and Imports
 
-For larger projects, organize instructions into focused files using `.claude/rules/`:
+As a CLAUDE.md grows, split it into focused files:
 
-```
-your-project/
-├── .claude/
-│   ├── CLAUDE.md          # Main project instructions
-│   └── rules/
-│       ├── code-style.md  # Formatting conventions
-│       ├── testing.md     # Test requirements
-│       └── security.md    # Security policies
-```
-
-All `.md` files in `.claude/rules/` are automatically loaded as project memory.
-
-### Importing External Files
-
-CLAUDE.md files can import other documents using `@path/to/file` syntax:
-
-```markdown
-# Project Overview
-
-See @README.md for project details.
-See @docs/architecture.md for system design.
-
-# Coding Standards
-
-@docs/style-guide.md
-```
-
-This keeps your CLAUDE.md concise while giving Claude access to detailed documentation when needed.
+- **Rules:** every `.md` file in `.claude/rules/` (say, `testing.md` or `security.md`) loads automatically. Add `paths:` frontmatter to load a rule only when Claude works with matching files.
+- **Imports:** `@docs/architecture.md` inside a CLAUDE.md pulls that file in. This helps organization, but imported files still use context in every session.
 
 ### The Learning Loop
 
@@ -360,18 +308,7 @@ This keeps your CLAUDE.md concise while giving Claude access to detailed documen
 Claude makes mistake → You fix it → Update CLAUDE.md → Never happens again
 ```
 
-This is **compounding engineering**: each fix makes all future work better. Mistakes become documentation.
-
-#### The Mistake Log Pattern
-
-When Claude makes a mistake, add a rule to prevent it:
-
-| Scenario                            | CLAUDE.md Entry                                                       |
-| ----------------------------------- | --------------------------------------------------------------------- |
-| Claude used a deprecated method     | "Use fetch() instead of the deprecated request library"               |
-| Claude committed to main directly   | "NEVER commit directly to main. Always create a feature branch first" |
-| Claude forgot error handling        | "Always wrap async operations in try/catch blocks"                    |
-| Claude used wrong naming convention | "Use camelCase for variables, PascalCase for components"              |
+This is **compounding engineering**: each fix makes all future work better. Keep the entries short and specific, for example "Use fetch() instead of the deprecated request library" or "NEVER commit directly to main. Always create a feature branch first".
 
 ### Scaffolding: Your Project Factory
 
@@ -439,19 +376,9 @@ Performance degrades when conversations get long and cluttered. Claude starts ma
 
 Each conversation should focus on a single coherent task. When you switch tasks, start fresh.
 
-### When to Reset
-
-| Scenario                      | Action                  |
-| ----------------------------- | ----------------------- |
-| Starting a new feature        | New chat                |
-| Switching to an unrelated bug | `/clear` or new chat    |
-| Research vs implementation    | Separate chats          |
-| 20+ turns elapsed             | Consider starting fresh |
-| Claude seems confused         | `/clear`                |
-
 ### Why This Matters
 
-Long conversations accumulate assumptions that become problems:
+Long conversations accumulate assumptions that become problems. You rename `utils.js` to `helpers.js`, and Claude still edits the old name; you migrate to v2 of an API, and it keeps writing v1 code.
 
 <div align="center">
 
@@ -459,99 +386,33 @@ Long conversations accumulate assumptions that become problems:
 
 </div>
 
-| What Claude "Remembers"   | Reality                        | Risk                            |
-| ------------------------- | ------------------------------ | ------------------------------- |
-| File was named `utils.js` | You renamed it to `helpers.js` | Edits target wrong file         |
-| Function had 3 parameters | You refactored to 2            | Incorrect function calls        |
-| Using the old API         | You migrated to v2             | Generates incompatible code     |
-| Package was installed     | You removed it                 | References missing dependencies |
-
 ### Context Commands
 
-| Command    | What It Does                           | When to Use                 |
-| ---------- | -------------------------------------- | --------------------------- |
-| `/clear`   | Resets conversation, keeps CLAUDE.md   | Between tasks               |
-| `/compact` | Summarizes and compresses conversation | Long task you must continue |
-
-> 💡 **/clear keeps your rules.** It wipes chat history but does NOT forget what's in CLAUDE.md. Your project configuration stays intact—only the conversation resets.
+| Command    | What It Does                                          | When to Use                                                  |
+| ---------- | ----------------------------------------------------- | ------------------------------------------------------------ |
+| `/clear`   | Resets the conversation, keeps CLAUDE.md              | Between tasks, or when Claude seems confused                 |
+| `/compact` | Summarizes the conversation and continues from there  | Mid-task, when context is bloated but you still need it      |
 
 > ⚠️ **Auto-compaction:** Claude Code compacts automatically as you approach the context limit (95% by default—see [Settings Optimization](#settings-optimization) to trigger it earlier). This can interrupt your flow—use `/clear` proactively between tasks to avoid it.
 
-### /compact vs /clear
-
-| Situation                          | Use        | Why                                     |
-| ---------------------------------- | ---------- | --------------------------------------- |
-| Task complete, starting new task   | `/clear`   | Fresh slate, no stale assumptions       |
-| Long task, context getting bloated | `/compact` | Preserves essential info, reduces noise |
-| Claude giving confused output      | `/clear`   | Fresh start is safer                    |
-| Mid-task, need to free up tokens   | `/compact` | Keeps working context intact            |
-
 ### Persisting Context Across Sessions
 
-Context resets when you start a new chat—but **files persist**. Use markdown files to maintain continuity across sessions:
+Context resets when you start a new chat, but **files persist**. Keep a progress file with what's done, what's next, and any blockers:
 
-| File                  | Purpose                            |
-| --------------------- | ---------------------------------- |
-| `project-progress.md` | What's done, what's next, blockers |
-| `session-notes.md`    | Handoff notes between sessions     |
+- **End a session** with `/update`, a [skill included in this repo](.claude/skills/update/SKILL.md) that logs the session in `PROGRESS.md`.
+- **Start the next one** with "Read PROGRESS.md and continue where we left off".
 
-#### The /update Pattern
-
-Create a simple skill to update your progress file:
-
-```markdown
----
-name: update
-description: Update project progress file with current status
----
-
-Update project-progress.md with:
-
-1. What was accomplished this session
-2. Current blockers or questions
-3. Next steps
-
-Keep it concise. Append to existing content with today's date.
-```
-
-**End sessions with:** `/update` or "Update the progress file with what we did"
-
-**Start sessions with:** "Read project-progress.md and continue where we left off"
-
-This gives you continuity without carrying stale context between sessions.
-
-### The Bottom Line
-
-A confused agent working with stale context makes mistakes. The few seconds you spend re-explaining a task after `/clear` are worth avoiding errors from outdated assumptions.
-
-**When in doubt, start fresh.**
+**When in doubt, start fresh.** Re-explaining a task takes seconds; untangling work built on stale assumptions doesn't.
 
 ---
 
 ## Plan Mode
 
-Plan Mode is a special operating mode where Claude can only research and analyze—it cannot make any changes until you approve. Think of it as putting Claude into "architect mode" where it observes, plans, and waits for your go-ahead.
-
-### Why Plan Mode Matters
-
-| Without Plan Mode                         | With Plan Mode                                         |
-| ----------------------------------------- | ------------------------------------------------------ |
-| Claude might start editing immediately    | Claude researches first, then presents a plan          |
-| Changes happen as Claude thinks           | No changes until you explicitly approve                |
-| Hard to course-correct mid-implementation | Easy to refine the approach before any code is written |
-| Risk of unwanted modifications            | Completely safe exploration                            |
-
-**The Pattern:** "Plan first, then execute" mirrors how senior engineers work—understand the problem thoroughly before writing code.
+In Plan Mode, Claude researches first and presents a plan, and doesn't start editing your files until you approve it. Think of it as "architect mode": changing direction is cheap before any code is written.
 
 ### When to Use Plan Mode
 
-| ✅ Use Plan Mode                       | ❌ Skip Plan Mode                   |
-| -------------------------------------- | ----------------------------------- |
-| Multi-file implementations             | Quick single-file fixes             |
-| Complex refactoring                    | Simple, well-understood changes     |
-| Exploring unfamiliar codebases         | Tasks you've done many times        |
-| Architecture decisions                 | Trivial updates                     |
-| When you want to review before changes | When speed matters more than review |
+Use it for multi-file changes, complex refactoring, architecture decisions, and unfamiliar codebases. Skip it for quick fixes and changes you already understand well.
 
 ### How It Works
 
@@ -587,51 +448,14 @@ Claude researches, analyzes, and creates a plan—then waits for your approval b
 
 ### Example: Planning a Refactor
 
-```bash
-# Start in Plan Mode
-claude --permission-mode plan
-
+```
 > I need to refactor our authentication system to use OAuth2.
 > Create a detailed migration plan.
 ```
 
-Claude will:
+Claude reads the existing code, identifies the files involved, and presents a step-by-step plan. Push on it before you approve: "What about backward compatibility?", "What's the rollback strategy?", "What are other approaches?" Save plans worth keeping to a file such as `docs/PLAN.md`.
 
-1. Read existing auth code
-2. Identify all files involved
-3. Research dependencies
-4. Present a step-by-step migration plan
-
-**Refine with follow-ups:**
-
-```
-> What about backward compatibility?
-> How should we handle existing sessions?
-> What's the rollback strategy?
-```
-
-When satisfied, exit Plan Mode (`Shift+Tab`) and Claude will ask for confirmation before implementing.
-
-### Best Practices
-
-| Practice                     | Why                                    |
-| ---------------------------- | -------------------------------------- |
-| **Start broad, then narrow** | Let Claude explore before constraining |
-| **Ask clarifying questions** | "What files will be modified?"         |
-| **Request alternatives**     | "What are other approaches?"           |
-| **Save important plans**     | Copy to `docs/PLAN.md` for reference   |
-| **Don't skip review**        | The whole point is human verification  |
-
-### Plan Mode vs. Spec-Driven Development
-
-| Aspect        | Plan Mode                          | Spec-Driven (Spec Kit/BMAD)   |
-| ------------- | ---------------------------------- | ----------------------------- |
-| **Scope**     | Single task/session                | Full project lifecycle        |
-| **Artifacts** | Temporary plan in Claude's context | Persistent spec documents     |
-| **Process**   | Ad-hoc planning                    | Structured phases             |
-| **Best for**  | Medium complexity tasks            | Large features, team projects |
-
-> 💡 **Tip:** Plan Mode and spec-driven development complement each other. Use Plan Mode for individual implementation tasks within a larger spec-driven project.
+> 💡 For large features, Plan Mode works well inside spec-driven development (Spec Kit, BMAD): the spec covers the whole project, and Plan Mode covers each task in it.
 
 ### Documentation & Guides
 
@@ -763,27 +587,11 @@ Claude Code can be extended beyond CLAUDE.md with four mechanisms. This section 
 | **Dynamic Workflow** | Scripted      | You opt in (`ultracode` keyword or saved workflow)  | Large-scale multi-agent orchestration |
 | **Hook**             | Deterministic | Always, on specific events                          | Enforcement, validation             |
 
-### Quick Decision Guide
-
-| "I want Claude to..."                        | Use                      |
-| -------------------------------------------- | ------------------------ |
-| Follow a workflow when I ask                 | **Skill** (`/command`)   |
-| Auto-apply expertise based on context        | **Skill** (auto-trigger) |
-| Do heavy analysis without cluttering my chat | **Sub-Agent**            |
-| Work on multiple things in parallel          | **Sub-Agent**            |
-| Audit/migrate/review at a scale one agent can't hold | **Dynamic Workflow** |
-| ALWAYS run a check, no exceptions            | **Hook**                 |
-| Block dangerous operations deterministically | **Hook**                 |
-
 ### The Key Distinction
 
-|                    | Skills & Sub-Agents              | Hooks                    |
-| ------------------ | -------------------------------- | ------------------------ |
-| **Control**        | AI decides how/when              | You define exactly when  |
-| **Flexibility**    | Adapts to context                | Same behavior every time |
-| **Can be skipped** | Yes, if Claude deems unnecessary | No, always runs          |
+With skills and sub-agents, Claude decides how and when to act, and may decide not to. Hooks **always run**, the same way every time. If you catch yourself writing "ALWAYS" or "NEVER" about something critical, make it a hook.
 
-> 📝 Dynamic Workflows sit between the two camps: AI plans the structure, but once you approve the script it executes deterministically—agents run as written, not as re-decided.
+> 📝 Dynamic Workflows sit between the two: Claude writes the plan as a script, and the script then runs as written.
 
 ---
 
@@ -795,26 +603,11 @@ Skills are reusable instructions that extend Claude's capabilities. They can be 
 
 ### How Skills Work
 
-1. **At startup:** Only skill names and descriptions are loaded (saves tokens)
-2. **When triggered:** Full skill content loads into context
-3. **Execution:** Claude follows the skill's instructions
-4. **Completion:** Skill content can be unloaded
-
-This "progressive disclosure" keeps your context lean until expertise is actually needed.
-
-> ⚠️ **Skill character budget:** Descriptions scale with context window (~2% of context). If you have many skills, some may be excluded. Run `/context` to check for warnings.
+At startup Claude sees only skill names and descriptions. The full content loads when you or Claude invoke the skill, and stays in context for the rest of the session. This "progressive disclosure" keeps your context lean until expertise is actually needed.
 
 ### Creating Skills
 
-There are several ways to create a skill:
-
-| Method              | How                                                                    |
-| ------------------- | ---------------------------------------------------------------------- |
-| **Ask Claude Code** | "Create a skill for reviewing pull requests"                           |
-| **Skill Builder**   | Visual editor in Claude Desktop/Web (Settings → Capabilities → Skills) |
-| **Manually**        | Create files in `.claude/skills/` directory                            |
-
-#### Skill Locations
+The easiest way is to ask: "Create a skill for reviewing pull requests". To write one yourself, create a folder in one of these places:
 
 - `.claude/skills/skill-name/` — Project skills (shared with team)
 - `~/.claude/skills/skill-name/` — Personal skills (all projects)
@@ -858,7 +651,8 @@ When reviewing code:
 | -------------------------- | -------------------------------------------------------- | ---------------------------- |
 | `name`                     | Creates `/name` command                                  | `code-review`                |
 | `description`              | When to auto-trigger                                     | `Review code for quality...` |
-| `allowed-tools`            | Restrict available tools                                 | `Read, Grep, Glob`           |
+| `allowed-tools`            | Pre-approve tools, so they run without a prompt          | `Read, Grep, Glob`           |
+| `disallowed-tools`         | Block tools while the skill is active                    | `Write, Edit`                |
 | `model`                    | Use specific model                                       | `sonnet`, `opus`, `haiku`    |
 | `effort`                   | Pin reasoning effort for this skill                      | `low`, `medium`, `high`, `xhigh` |
 | `argument-hint`            | Shown in autocomplete after `/name`                      | `[file-path]`                |
@@ -875,7 +669,6 @@ Skills can accept user input and inject live data:
 | `$ARGUMENTS`     | Everything typed after `/skill-name` | `/deploy staging` → `$ARGUMENTS` = staging |
 | `$0`, `$1`, `$2` | Positional arguments                 | `/fix-issue 42` → `$0` = 42                |
 | `` !`command` `` | Inject bash output into prompt       | `` !`git status` ``                        |
-| `@path/to/file`  | Inject file contents into prompt     | `@README.md`                               |
 
 Example using dynamic content:
 
@@ -891,68 +684,16 @@ Current changes:
 Summarize the changes above and suggest a PR title.
 ```
 
-### Naming Convention
-
-Use prefixes to organize your `/` menu:
-
-| Prefix    | Examples                   |
-| --------- | -------------------------- |
-| `review-` | `review-code`, `review-pr` |
-| `gen-`    | `gen-readme`, `gen-tests`  |
-| `fix-`    | `fix-lint`, `fix-types`    |
-
 ### Bundled Skills
 
-Claude Code ships with built-in skills available in every session:
+Claude Code ships with skills of its own. A few worth knowing:
 
-| Skill                  | What It Does                                                                                                                                                                                            |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/simplify`            | Reviews recently changed files for code reuse, quality, and efficiency. Spawns 3 parallel review agents, aggregates findings, applies fixes. Pass text to focus: `/simplify focus on memory efficiency` |
-| `/batch <instruction>` | Orchestrates large-scale changes across a codebase. Decomposes work into 5–30 independent units, spawns one agent per unit in isolated git worktrees                                                    |
-| `/claude-api`          | Loads Claude API reference for your project's language. Also auto-activates when your code imports Anthropic SDKs                                                                                       |
-| `/deep-research <question>` | Bundled dynamic workflow: fans out web searches, fetches and cross-checks sources, returns a cited report (see [Dynamic Workflows](#dynamic-workflows))                                            |
-
-### Skill Example: Dockerfile Generator
-
-```markdown
----
-name: gen-dockerfile
-description: Generate production-ready Dockerfiles with security best practices
-argument-hint: [application-type]
----
-
-# Dockerfile Generator
-
-Generate a production-ready Dockerfile following these standards:
-
-## Base Image
-
-- Use specific version tags, never `latest`
-- Prefer minimal base images (alpine, distroless, slim)
-
-## Security
-
-- Run as non-root user
-- No secrets in build args or environment
-- Use multi-stage builds
-
-## Optimization
-
-- Order commands for optimal layer caching
-- Combine RUN commands to reduce layers
-- Clean up package manager caches
-
-Always ask what type of application before generating.
-```
-
-### When NOT to Use Skills
-
-| Situation                            | Better Alternative       |
-| ------------------------------------ | ------------------------ |
-| Instructions for every conversation  | Put in CLAUDE.md         |
-| Must run every time, no exceptions   | Use a Hook               |
-| Heavy analysis that blocks main work | Use a Sub-Agent          |
-| Simple one-off task                  | Just ask Claude directly |
+| Skill                       | What It Does                                                                                          |
+| --------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `/code-review`              | Reviews your diff or a PR for correctness bugs; `--fix` applies the findings                          |
+| `/simplify`                 | Reviews changed code for reuse, simplicity and efficiency, and applies the fixes. Doesn't hunt for bugs |
+| `/batch <instruction>`      | Splits a large change into 5–30 units and runs one background agent per unit, each in its own worktree |
+| `/deep-research <question>` | Fans out web searches, cross-checks sources and returns a cited report (see [Dynamic Workflows](#dynamic-workflows)) |
 
 ### Included Skills
 
@@ -1513,12 +1254,7 @@ Two cautions before you connect everything in sight:
 | **Context cost**       | Every server adds tool definitions. Claude Code defers large servers' tools and loads them on demand, but connect what you actually use |
 | **Trust**              | An MCP server runs with *your* credentials. Treat third-party servers like dependencies—review before installing |
 
-**The best way to learn MCP properly**, in my opinion, is Anthropic's official course pair—hands-on, free, and goes from zero to building your own servers:
-
-1. **[Introduction to Model Context Protocol](https://anthropic.skilljar.com/introduction-to-model-context-protocol)** — Build your first MCP server: project setup, tool definitions, the server inspector, then connecting clients with resources and prompts. Prerequisites: working Python, basic JSON/HTTP.
-2. **[Model Context Protocol: Advanced Topics](https://anthropic.skilljar.com/model-context-protocol-advanced-topics)** — The production layer: sampling, notifications, roots, transports (STDIO vs StreamableHTTP), scaling and deployment.
-
-Take them in order—the second assumes you've built what the first teaches.
+**The best way to learn MCP properly**, in my opinion, is Anthropic's free, hands-on course pair. Take them in order: **[Introduction to Model Context Protocol](https://anthropic.skilljar.com/introduction-to-model-context-protocol)**, where you build your first server, then **[Advanced Topics](https://anthropic.skilljar.com/model-context-protocol-advanced-topics)**, which covers transports, scaling and deployment.
 
 #### Useful Resources
 
@@ -1733,35 +1469,13 @@ Messages stay in sync across all connected devices — terminal, browser, and ph
 
 ### Agent Teams
 
-Agent Teams let you coordinate multiple Claude Code instances working together in parallel. One session acts as the **team lead**, spawning **teammates** that work independently, each in its own context window, and communicate directly with each other.
+Agent Teams let several Claude Code instances work in parallel. One session is the **team lead**; its **teammates** each have their own context window, share a task list, and message each other directly.
 
-> ⚠️ **Experimental feature** — disabled by default. Has known limitations around session resumption, task coordination, and shutdown.
+> ⚠️ **Experimental feature**, disabled by default, with known limitations around resuming sessions, task coordination, and shutdown.
 
-#### Agent Teams vs Sub-Agents
+**When to use it:** choose [sub-agents](#sub-agents) when only the result matters. Choose a team when the workers need to share findings and challenge each other, such as a review from several angles or debugging with competing hypotheses. For *structured* fan-out at scale, use a [Dynamic Workflow](#dynamic-workflows). Every teammate is a full Claude instance, so teams cost far more tokens.
 
-|                   | Sub-Agents                                  | Agent Teams                                         |
-| ----------------- | ------------------------------------------- | --------------------------------------------------- |
-| **Communication** | Report back to main agent only              | Teammates message each other directly               |
-| **Coordination**  | Main agent manages everything               | Shared task list with self-coordination             |
-| **Best for**      | Focused tasks where only the result matters | Complex work requiring discussion and collaboration |
-| **Token cost**    | Lower — results summarized back             | Higher — each teammate is a full Claude instance    |
-
-**Rule of thumb:** Use sub-agents for quick, focused workers. Use agent teams when teammates need to share findings, challenge each other, and coordinate on their own. And when the work is *structured* fan-out at scale rather than open-ended collaboration, consider a [Dynamic Workflow](#dynamic-workflows) instead.
-
-#### Architecture
-
-| Component     | Role                                                                 |
-| ------------- | -------------------------------------------------------------------- |
-| **Team Lead** | Your main session — creates team, assigns tasks, synthesizes results |
-| **Teammates** | Independent Claude Code instances with their own context windows     |
-| **Task List** | Shared work items with dependency tracking and auto-unblocking       |
-| **Mailbox**   | Direct messaging between agents (not just through the lead)          |
-
-Teammates load project context automatically (CLAUDE.md, MCP servers, skills) but do **not** inherit the lead's conversation history. They start fresh with only the spawn prompt.
-
-#### Enabling Agent Teams
-
-Add to `~/.claude/settings.json`:
+Turn it on in `~/.claude/settings.json`:
 
 ```json
 {
@@ -1771,7 +1485,7 @@ Add to `~/.claude/settings.json`:
 }
 ```
 
-Then describe the team you want in natural language — no config files or schemas needed:
+Then describe the team you want:
 
 ```
 Create an agent team to review PR #142.
@@ -1782,49 +1496,9 @@ Spawn three reviewers:
 Have them each review and report findings.
 ```
 
-Claude creates the team, spawns teammates, and coordinates automatically.
+Teammates load your CLAUDE.md, MCP servers and skills, but not the lead's conversation, so put what they need in the prompt. Start with about three, and give each one different files to avoid overwrites.
 
-#### Display Modes
-
-| Mode                     | How It Works                                          | Best For                 |
-| ------------------------ | ----------------------------------------------------- | ------------------------ |
-| **In-process** (default) | All teammates in one terminal, Shift+Up/Down to cycle | Quick tasks, no tmux     |
-| **Split panes**          | Each teammate gets its own tmux/iTerm2 pane           | 3+ teammates, monitoring |
-| **Auto**                 | Detects your environment and picks accordingly        | Most users               |
-
-> 💡 **Split panes are worth the setup.** Seeing all teammates working simultaneously makes it much easier to spot problems as they happen.
-
-#### When to Use (and When Not To)
-
-| ✅ Use Agent Teams                                | ❌ Skip Them                                |
-| ------------------------------------------------- | ------------------------------------------- |
-| Multi-layer features (frontend + backend + tests) | Sequential tasks with many dependencies     |
-| Parallel code review from different angles        | Simple, single-file changes                 |
-| Debugging with competing hypotheses               | Routine tasks a single session handles fine |
-| Research/exploration from multiple perspectives   | Same-file edits (merge conflicts)           |
-
-#### Known Limitations
-
-| Limitation                                     | Workaround                                           |
-| ---------------------------------------------- | ---------------------------------------------------- |
-| No session resumption for in-process teammates | Tell the lead to spawn new teammates after `/resume` |
-| Task status can lag (blocks dependent tasks)   | Check manually, nudge the lead                       |
-| Shutdown can be slow                           | Teammates finish current work before stopping        |
-| One team per session                           | Clean up current team before starting a new one      |
-| No nested teams                                | Teammates cannot spawn their own teams               |
-
-#### Best Practices
-
-| Practice                                            | Why                                                      |
-| --------------------------------------------------- | -------------------------------------------------------- |
-| Plan first (Plan Mode), then hand off to the team   | Cheap planning phase before expensive parallel execution |
-| Define clear roles and file ownership per teammate  | Prevents merge conflicts and duplicated work             |
-| Start with 2–3 teammates, scale up as needed        | Prevents over-spawning and token waste                   |
-| Use sub-agents first, graduate to teams when needed | Only pay the coordination overhead when it adds value    |
-
-#### Useful Resources
-
-- [Agent Teams Documentation](https://code.claude.com/docs/en/agent-teams) - Official setup guide, use cases, and token cost guidance
+See the [Agent Teams documentation](https://code.claude.com/docs/en/agent-teams) for display modes, hooks, and current limitations.
 
 ---
 
