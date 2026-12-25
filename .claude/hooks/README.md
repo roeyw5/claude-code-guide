@@ -6,7 +6,7 @@ Pre-tool-use hooks that run before Claude executes commands, adding safety guard
 
 1. Copy the hook scripts to `~/.claude/hooks/`
 2. Add the hook configuration to your settings file (see Installation below)
-3. Restart Claude Code
+3. Run `/hooks` in Claude Code to check they are listed
 
 ## Installation
 
@@ -71,7 +71,7 @@ The `matcher` field specifies which tools trigger the hook:
 | `Read` | File reads |
 | `Write` | File creation |
 | `Edit` | File modifications |
-| `Read\|Edit\|Write\|Bash` | Multiple tools (regex OR) |
+| `Read\|Edit\|Write\|Bash` | Any of these tools |
 
 ## Included Hooks
 
@@ -118,14 +118,26 @@ tail -f ~/.claude/hooks-logs/$(date +%Y-%m-%d).jsonl
 ## How Hooks Work
 
 1. Before Claude runs a tool (e.g., Bash), the hook receives the tool input via stdin as JSON
-2. The hook inspects the input and decides: allow or block
-3. To **block**: output JSON with `"decision": "block"` and a `"reason"`
-4. To **allow**: exit silently (no output or empty JSON)
+2. The hook inspects the input and decides whether to block
+3. To **block**: exit 0 and print JSON with `"permissionDecision": "deny"` and a reason, inside `hookSpecificOutput`
+4. To **raise no objection**: exit 0 with no output or empty JSON. The normal permission checks still apply
 
 Example block response:
 ```json
-{"decision": "block", "reason": "rm targeting home directory"}
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PreToolUse",
+    "permissionDecision": "deny",
+    "permissionDecisionReason": "rm targeting home directory"
+  }
+}
 ```
+
+Claude sees the reason and can try another approach. You can also block without JSON: print the reason to stderr and exit with code 2.
+
+> **Note:** The older `{"decision": "block", "reason": "..."}` format is deprecated for `PreToolUse` hooks. If you copied it from an earlier version of this page, switch to the format above.
+
+> **Warning:** Any other exit code, including 1, does **not** block. If a hook crashes, the action goes ahead. To make a failing hook block instead, add `"onFailure": "block"` to its entry in settings (v2.1.295+). The two hooks here catch their own errors, log them, and let the action through.
 
 ## Writing Custom Hooks
 
@@ -138,13 +150,16 @@ Minimal Node.js example:
 #!/usr/bin/env node
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 
-if (input.tool_input.command.includes('dangerous')) {
+if (input.tool_input?.command?.includes('dangerous')) {
   console.log(JSON.stringify({
-    decision: 'block',
-    reason: 'Command contains "dangerous"'
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse',
+      permissionDecision: 'deny',
+      permissionDecisionReason: 'Command contains "dangerous"'
+    }
   }));
 }
-// No output = allow
+// No output = no objection; normal permission checks apply
 ```
 
 ## Verify Installation
@@ -178,11 +193,11 @@ Example log entry:
 {"ts":"...","level":"BLOCKED","id":"echo-secret","priority":"high","cmd":"echo $SECRET_KEY",...}
 ```
 
-If commands execute instead of being blocked, verify your `settings.json` paths and restart Claude Code.
+If commands execute instead of being blocked, run `/hooks` to see whether the hooks are listed, and check the paths in your `settings.json`.
 
 ## Disable
 
-Remove or comment out the hook entry in `~/.claude/settings.json`
+Delete the hook entry from `~/.claude/settings.json` (JSON doesn't support comments). To turn off all hooks temporarily, set `"disableAllHooks": true` in the same file.
 
 ## Troubleshooting
 

@@ -110,24 +110,35 @@ claude
 
 ### Human-in-the-Loop: Permission Modes
 
-Claude asks permission before executing commands. AI makes mistakes—always review before approving. Press **Shift+Tab** to cycle through modes depending on how much you want to supervise:
+A permission mode decides what Claude can do without asking you first. New terminal and VS Code sessions now start in **auto mode**, where a classifier model reviews actions instead of you. In the terminal, press **Shift+Tab** to cycle to a mode with more or less supervision; in VS Code, click the mode indicator at the bottom of the prompt box. You may also see modes there that this guide doesn't cover:
 
-![Permission Modes](images/permission-modes.png)
+| Mode (UI label)        | Config value        | What runs without asking you                                             |
+| ---------------------- | ------------------- | ------------------------------------------------------------------------ |
+| **Auto**               | `auto`              | Everything, with a classifier blocking actions it judges risky           |
+| **Manual**             | `default`, `manual` | File reads in the working directory; most edits, commands, and network access prompt |
+| **Accept edits**       | `acceptEdits`       | Reads, file edits, and common filesystem commands in the working directory |
 
-_The mode picker in the [VS Code extension](#terminal-vs-ide-extension); in the terminal the same modes cycle with Shift+Tab._
+**How auto mode works:** routine work such as editing files in your project and installing declared dependencies goes ahead. The classifier blocks things like `curl | bash`, force pushes, production deploys, and sending secrets elsewhere. If it blocks 3 actions in a row (or 20 in total), Claude Code goes back to prompting you. Blocked actions are listed in `/permissions` under **Recently blocked**.
 
-| Mode (UI label)            | aka            | What it does                                                              |
-| -------------------------- | -------------- | ------------------------------------------------------------------------ |
-| **Ask before edits**       | `default`      | Prompts on first use of each tool; reads run without asking              |
-| **Edit automatically**     | `acceptEdits`  | Auto-approves file edits and routine filesystem commands in the working dir |
-| **Plan mode**              | `plan`         | Claude explores and presents a plan—no edits until you approve (see [Plan Mode](#plan-mode)) |
-| **Auto mode**              | `auto`         | Claude picks the best mode per task (research preview)                   |
+> ⚠️ Auto mode reduces prompts; it doesn't guarantee safety. Switch to Manual for sensitive work or unfamiliar code, and review the result either way.
 
-Use `/permissions` to manage the rules behind these prompts: **allow** (never ask), **ask** (always confirm), and **deny** (block entirely). Deny wins over ask, which wins over allow.
+To start in a different mode, use `claude --permission-mode default`, or set a default in `~/.claude/settings.json` (in VS Code, the mode you last picked wins over this file):
 
-> ⚠️ A `bypassPermissions` mode disables prompts entirely—only for isolated containers/VMs, and it's not in the normal Shift+Tab cycle (you opt in with a startup flag).
+```json
+{
+  "permissions": {
+    "defaultMode": "default"
+  }
+}
+```
 
-The same picker (shown above) also sets **Effort**—how much reasoning Claude spends per task. That's a separate knob from permissions; see [Effort Levels](#effort-levels) for when to dial it up or down.
+> 📝 Auto is the built-in starting mode on every plan from v2.1.283. It needs a supported model, and an organization can turn it off; when it isn't available, sessions start in Manual. `claude -p` runs also start in Manual, where calls that need approval are denied, unless you pass `--permission-mode auto`.
+
+Use `/permissions` to manage the rules that apply on top of any mode: **allow** (never ask), **ask** (always confirm), and **deny** (block entirely). Deny wins over ask, which wins over allow.
+
+> ⚠️ A `bypassPermissions` mode skips nearly all checks—only for isolated containers/VMs, and it's not in the normal Shift+Tab cycle (you opt in with a startup flag).
+
+**Effort**—how much reasoning Claude spends per task—is a separate knob from permissions; see [Effort Levels](#effort-levels) for when to dial it up or down.
 
 ### Essential Commands
 
@@ -143,7 +154,7 @@ The same picker (shown above) also sets **Effort**—how much reasoning Claude s
 | `/loop`              | Re-run a prompt on an interval ([see Goals & Loops](#goals--loops-working-autonomously)) |
 | `/workflows`         | Monitor running dynamic workflows ([see Dynamic Workflows](#dynamic-workflows)) |
 | `/cd`                | Change working directory mid-session (without breaking the prompt cache) |
-| `/account` & `/usage` | Show usage details for weekly limits                            |
+| `/usage`             | Show plan limits, session cost, and activity stats               |
 | `/doctor`            | Diagnose installation issues                                     |
 
 ### Documentation & Guides
@@ -641,11 +652,11 @@ When satisfied, exit Plan Mode (`Shift+Tab`) and Claude will ask for confirmatio
 
 ## Goals & Loops: Working Autonomously
 
-Plan Mode is about supervising Claude *before* work starts. These commands go the other direction: letting Claude keep working **without you prompting every turn**. Used well, they turn "babysitting an agent" into "checking in on a colleague."
+These commands let Claude keep working **without you prompting every turn**. Used well, they turn "babysitting an agent" into "checking in on a colleague."
 
 ### /goal — Work Until a Condition Is Met
 
-`/goal` sets a completion condition, and Claude keeps taking turns until it's met. After each turn, a separate **evaluator** (a small, fast model—Haiku by default) checks whether the condition holds. If not, Claude automatically continues instead of returning control to you.
+`/goal` sets a completion condition, and Claude keeps taking turns until it's met. After each turn, a separate **evaluator** (a small, fast model—Haiku by default) checks whether the condition holds. If not, Claude automatically continues instead of returning control to you. The goal clears itself once the condition is met, or if the evaluator judges it impossible.
 
 <div align="center">
 
@@ -661,7 +672,7 @@ Plan Mode is about supervising Claude *before* work starts. These commands go th
 | ------------------- | ----------------------------------------------------------------- |
 | `/goal <condition>` | Set the goal and start working toward it                          |
 | `/goal`             | Show status: elapsed time, turn count, token spend, evaluator's last reason |
-| `/goal clear`       | Stop early (also accepts `stop`, `off`, `cancel`)                 |
+| `/goal clear`       | Stop early (also accepts `stop`, `off`, `reset`, `none`, `cancel`) |
 
 **The key constraint:** the evaluator only sees the conversation transcript—it can't run tools. So your condition must be something Claude's own output can *demonstrate*: test results, build exit codes, file counts, an empty issue queue. "Tests pass" works (the test output lands in the transcript). "The feature feels polished" doesn't.
 
@@ -679,9 +690,13 @@ Plan Mode is about supervising Claude *before* work starts. These commands go th
 
 #### /goal + Auto Mode = Unattended Runs
 
-These compose: auto mode (the permission setting that auto-approves tool calls—cycle with `Shift+Tab`) approves **tools within a turn**, `/goal` approves **continuing to the next turn**. Together they let Claude run a long task end-to-end. For headless automation: `claude -p "/goal CHANGELOG.md has an entry for every PR merged this week"`.
+These compose: [auto mode](#human-in-the-loop-permission-modes) removes the prompts for **tools within a turn**, `/goal` removes the prompt to **continue to the next turn**. Together they let Claude run a long task end-to-end. A goal doesn't change your permission mode, so in Manual mode Claude still stops to ask. Headless runs don't start in auto mode, so pass it explicitly:
 
-> 📝 Goals survive `/resume` and work with `/compact`, but `/clear` removes them. Requires Claude Code v2.1.139+.
+```bash
+claude -p "/goal CHANGELOG.md has an entry for every PR merged this week" --permission-mode auto
+```
+
+> 📝 An active goal comes back when you resume the session (its turn count and timer reset), but `/clear` removes it. Errors you have to fix, such as an expired login or an empty credit balance, also clear it.
 
 ### /loop — Re-run on a Schedule
 
@@ -689,21 +704,24 @@ These compose: auto mode (the permission setting that auto-approves tool calls�
 
 | Usage                              | Behavior                                                                 |
 | ---------------------------------- | ------------------------------------------------------------------------ |
-| `/loop 10m check CI, fix failures` | Fixed interval (units: `s`, `m`, `h`, `d`)                                |
+| `/loop 10m check CI, fix failures` | Fixed interval (units: `s`, `m`, `h`, `d`; seconds round up to a minute)  |
 | `/loop check the deploy status`    | Claude picks and adjusts the interval itself (1 minute–1 hour)            |
 | `/loop`                            | Built-in maintenance mode: tend the PR, fix CI, clean up                  |
 
-- **Stop a loop:** press `Esc` while it's waiting for the next iteration.
-- **Loops are session-scoped** and survive `/resume`, but recurring loops **auto-expire after 7 days**—a safety net so a forgotten loop can't drain your quota forever.
+- **Stop a loop:** if Claude picks the interval, press `Esc` while it's waiting for the next iteration. `Esc` doesn't stop a fixed-interval loop—ask Claude to cancel it ("cancel the CI check loop").
+- **Loops are session-scoped:** they only fire while Claude Code is running. Resuming the session restores fixed-interval loops; rerun `/loop` for one where Claude picks the interval.
+- **Loops auto-expire after 30 days** (7 days if created before v2.1.330)—a safety net so a forgotten loop can't drain your quota forever.
 - **Customize bare `/loop`:** create `.claude/loop.md` (project) or `~/.claude/loop.md` (personal) with your own maintenance instructions.
 
 > ⚠️ **Token cost is the catch.** Every iteration re-sends the conversation context. A loop polling every 5 minutes for hours adds up quietly. `/clear` before starting a long loop, and prefer the dynamic mode (no interval)—Claude spaces out checks based on what it observes instead of polling blindly.
 
 | ✅ Good Loop Tasks                       | ❌ Bad Loop Tasks                                  |
 | ---------------------------------------- | -------------------------------------------------- |
-| Polling a deployment or CI run            | Unattended multi-day automation (use Routines)      |
+| Polling a deployment or CI run            | Unattended multi-day automation (use cloud scheduled tasks) |
 | PR babysitting—address reviews, rebase    | Write-heavy work with nobody watching               |
-| "Remind me at 3pm to push the release"    | Anything that should survive a machine restart      |
+| Watching a long build and reporting back  | Anything that should survive a machine restart      |
+
+> 💡 For a one-time reminder, skip `/loop` and just ask: "remind me at 3pm to push the release branch".
 
 ### Which One Do I Want?
 
@@ -713,9 +731,9 @@ These compose: auto mode (the permission setting that auto-approves tool calls�
 | `/loop`   | A time interval        | Polling and recurring upkeep                   |
 | **[Hook](#hooks)** | An event      | Deterministic enforcement, every time          |
 
-### Beyond Your Machine: Scheduled Routines
+### Beyond Your Machine: Cloud Scheduled Tasks
 
-`/loop` dies with your session. **Routines** run in Anthropic's cloud on a schedule—your machine can be off entirely:
+`/loop` needs an open session. **Cloud scheduled tasks** (formerly called **Routines**) run in Anthropic's cloud—your machine can be off entirely:
 
 ```
 /schedule daily PR review at 9am
@@ -724,23 +742,25 @@ These compose: auto mode (the permission setting that auto-approves tool calls�
 
 Each run is a fresh cloud session:
 
-- Your repo is **cloned fresh** and the prompt executes autonomously—no permission prompts
-- Pushes go to `claude/*`-prefixed branches by default (a safety boundary)
-- Triggers: cron schedules (minimum 1 hour), API calls, or GitHub events (PR opened, release published)
-- Available on Pro/Max/Team/Enterprise as a research preview
+- Your repo is **cloned fresh** and the prompt runs in [auto mode](#human-in-the-loop-permission-modes) by default. A run can still stop to ask you, for example when an action matches one of your **ask** rules
+- Claude pushes to `claude/`-prefixed branches unless your prompt says otherwise. Use branch protection on GitHub if you need a hard limit
+- Triggers: schedules (recurring, at most hourly, or one-off), API calls, or GitHub events (pull requests, releases, issues)
+- Available on Pro/Max/Ultra/Team/Enterprise as a research preview; runs count against your plan's usage
 
-| Dimension          | `/loop`            | Routines              |
+| Dimension          | `/loop`            | Cloud scheduled tasks |
 | ------------------ | ------------------ | --------------------- |
 | Runs on            | Your machine       | Anthropic's cloud     |
 | Machine must be on | Yes                | No                    |
 | Minimum interval   | 1 minute           | 1 hour                |
 | Local file access  | Yes                | No (fresh clone)      |
 
+> 📝 Need local files but no open session? The Claude Desktop app has its own [scheduled tasks](https://code.claude.com/docs/en/desktop-scheduled-tasks) that run on your machine.
+
 ### Documentation & Guides
 
 - [Keep Claude Working Toward a Goal](https://code.claude.com/docs/en/goal) - Official /goal documentation
-- [Scheduled Tasks](https://code.claude.com/docs/en/scheduled-tasks) - /loop, cron syntax, and expiry rules
-- [Routines](https://code.claude.com/docs/en/routines) - Cloud-scheduled agents
+- [Run Prompts on a Schedule](https://code.claude.com/docs/en/scheduled-tasks) - /loop, cron syntax, and expiry rules
+- [Cloud Scheduled Tasks](https://code.claude.com/docs/en/routines) - Triggers, permissions, and limits
 
 ---
 
@@ -991,15 +1011,15 @@ Sub-agents are specialized Claude instances that work in **isolated context**. T
 | Main Conversation                       | Sub-Agent                             |
 | --------------------------------------- | ------------------------------------- |
 | Sees your full chat history             | Starts fresh with its own context     |
-| Changes affect your context immediately | Changes are isolated until completion |
+| Every step lands in your context        | Only the final result comes back      |
 | Context grows with every interaction    | Context stays focused on its task     |
 
 This isolation is powerful for:
 
 - **Parallel work** — Multiple agents working simultaneously
 - **Heavy analysis** — Without bloating your main context
-- **Experimental changes** — Try risky refactors safely
-- **Sensitive tasks** — Security audits that shouldn't see WIP code
+- **Experimental changes** — Try risky refactors in a separate copy of the repo (set `isolation: worktree`; without it, sub-agents edit your working files). By default the copy starts from your default branch, not your current changes
+- **Independent review** — Audits that aren't swayed by your conversation so far
 
 ### Built-in Sub-Agents
 
@@ -1007,19 +1027,22 @@ Claude Code includes automatic sub-agents you don't configure:
 
 | Agent               | Purpose                    | Triggers When                                              |
 | ------------------- | -------------------------- | ---------------------------------------------------------- |
-| **Explore**         | Read-only codebase search  | Claude needs to find/understand code without modifications |
-| **Plan**            | Research for planning mode | Gathering context before presenting a plan                 |
+| **Explore**         | Codebase search, no file-editing tools | Claude needs to find/understand code without modifications |
 | **general-purpose** | Complex multi-step tasks   | Tasks requiring both exploration and modification          |
 
 These activate automatically based on task complexity—you'll see them working in the UI.
 
 ### Managing Sub-Agents
 
-| Command          | Purpose                                 |
-| ---------------- | --------------------------------------- |
-| `/agents`        | Open agent management menu              |
-| `/agents list`   | See all available agents                |
-| `/agents create` | Create a new agent (interactive wizard) |
+There's no management menu anymore: from v2.1.198, `/agents` only prints a reminder. Instead:
+
+| To...                    | Do this                                                            |
+| ------------------------ | ------------------------------------------------------------------ |
+| Create or change an agent | Ask Claude ("create a personal sub-agent that reviews SQL migrations"), or edit its file directly |
+| Use a specific agent     | Name it in your prompt ("use the security-reviewer agent on this diff") |
+| See what's running       | Check the panel below the prompt, or run `/tasks`                  |
+
+Claude Code picks up new and edited agent files within a few seconds, no restart needed.
 
 ### Creating Custom Sub-Agents
 
@@ -1053,10 +1076,13 @@ You are a security-focused reviewer. Check for:
 | ----------------- | ---------------------------------------- | ------------------------------------------------------------ |
 | `model`           | Which Claude model                       | `opus`, `sonnet`, `haiku`, `fable`, `inherit` (parent's)     |
 | `tools`           | Available tools (inherits all if omitted) | `Read`, `Write`, `Bash`, `Grep`, `Glob`, etc.               |
-| `permissionMode`  | Default permission mode for the agent    | `default`, `acceptEdits`, `plan`, `bypassPermissions`, etc.  |
+| `permissionMode`  | Permission mode for the agent (see note) | `default`, `acceptEdits`, `auto`, `dontAsk`, etc.            |
+| `isolation`       | Give the agent its own copy of the repo  | `worktree`                                                   |
 | `memory`          | Persistent memory scope (see below)      | `user`, `project`, `local`                                   |
 | `hooks`           | Agent-specific hooks                     | Hook configuration (see Hooks section)                       |
-| `color`           | UI identifier                            | `blue`, `orange`, `red`, `green`, `purple`                   |
+| `color`           | UI identifier                            | `blue`, `orange`, `red`, `green`, `purple`, etc.             |
+
+> ⚠️ **`permissionMode` is often ignored.** When your main session is in auto (the usual starting mode), accept edits, or bypass permissions, sub-agents run in that same mode whatever you set. To limit an agent reliably, restrict its `tools`.
 
 > 💡 **Cost pattern:** put review/worker agents on `haiku` and keep the big model for the main session. For scoped tasks the quality difference is small; the cost difference isn't. See [Models for Sub-Agents](#models-for-sub-agents).
 
@@ -1074,26 +1100,28 @@ Limit tools for safety:
 
 ### Async Execution
 
-Sub-agents can run in the background:
+Sub-agents that Claude starts from your main conversation run in the background by default:
 
-1. Start a sub-agent task
-2. Press `Ctrl+B` to background it
-3. Continue your main work
-4. Agent reports back when done
+1. Ask for the work, or let Claude delegate it
+2. Keep working while the agent runs
+3. If it needs a permission, the prompt appears in your main session and names the agent
+4. The result arrives in your conversation when it's done
 
-This is great for long-running analysis while you continue coding.
+This is great for long-running analysis while you continue coding. If Claude is waiting on an agent, press `Ctrl+B` to move it to the background.
 
-> 📝 **Nested sub-agents:** as of mid-2026, sub-agents can spawn their own sub-agents (up to 5 levels deep)—enabling hierarchical delegation, like an orchestrator that spawns researchers that spawn specialists.
+> 📝 **Nested sub-agents:** sub-agents can spawn their own sub-agents, up to three levels below your main conversation by default—enabling hierarchical delegation, like an orchestrator that spawns researchers that spawn specialists. Change the limit with `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` (`1` turns nesting off).
 
 ### Agent View
 
-Once you've backgrounded an agent with `Ctrl+B`, where does it go? Run `claude agents` to open **agent view**—a dashboard of your background sessions, each showing its status (working / needs input / done / failed), a one-line summary, elapsed time, and any associated PR. From there you can peek at output, attach to a session, or stop it.
+Sub-agents live inside one session. To run several **full sessions** side by side, run `claude agents` to open **agent view**—a dashboard of your background sessions, showing which are working, need your input, or are done. Type a prompt there to start a new session, press `Space` to peek and reply, or `Enter` to attach.
+
+To send the session you're in to the background, run `/bg`, or press `←` on an empty prompt.
 
 For scripting, `claude agents --json` prints the active sessions (add `--all` for completed ones)—handy for status checks in your own tooling.
 
-Don't confuse it with two similarly-named things: `/agents` manages your sub-agent **definitions**, and `/workflows` monitors **workflow** runs. Agent view is specifically about background **sessions**.
+Don't confuse it with two similar commands: `/tasks` shows background work, including sub-agents, inside the **current session**, and `/workflows` monitors **workflow** runs. Agent view is specifically about background **sessions**.
 
-> 📝 Agent view is a **research preview** (requires Claude Code v2.1.139+).
+> 📝 Agent view is a **research preview**, so its interface may change.
 
 ### Sub-Agent Example: Documentation Generator
 
@@ -1201,11 +1229,11 @@ This repo ships with one example agent in [`.claude/agents/`](.claude/agents/) t
 | ------------- | ------ | ---------------------- | ----------------------------------------------------------------------------- |
 | `pr-reviewer` | Sonnet | Read, Grep, Glob, Bash | Review uncommitted changes or a diff — surface bugs, security issues, missing tests, breaking changes |
 
-It's intentionally **read-only** (no Write/Edit). The point of an independent reviewer is to surface findings, not "just fix it" — a reviewer that can edit is no longer a reviewer. See [pr-reviewer.md](.claude/agents/pr-reviewer.md) for the full prompt; it's a good starting template for your own audit agents.
+It intentionally has **no file-editing tools** (no Write/Edit), though it does have Bash for commands like `git diff`. The point of an independent reviewer is to surface findings, not "just fix it" — a reviewer that can edit is no longer a reviewer. See [pr-reviewer.md](.claude/agents/pr-reviewer.md) for the full prompt; it's a good starting template for your own audit agents.
 
 ### Documentation & Guides
 
-- [Sub-Agents Documentation](https://docs.anthropic.com/en/docs/claude-code/sub-agents) - Complete guide to creating specialized agents
+- [Sub-Agents Documentation](https://code.claude.com/docs/en/sub-agents) - Complete guide to creating specialized agents
 - [How to create and use Subagents in Claude Code](https://www.cometapi.com/how-to-create-and-use-subagents-in-claude-code/) - A practical guide
 - [YouTube Video](https://www.youtube.com/watch?v=mEt-i8FunG8) - Sub-Agents overview in 10 Minutes
 
@@ -1213,7 +1241,7 @@ It's intentionally **read-only** (no Write/Edit). The point of an independent re
 
 ## Dynamic Workflows
 
-Dynamic Workflows (mid-2026) are the newest orchestration layer. You describe a task, Claude writes a **JavaScript orchestration script**, and a separate runtime executes it in the background—spawning dozens to hundreds of sub-agents deterministically while your session stays responsive.
+Dynamic Workflows are the large-scale orchestration layer. You describe a task, Claude writes a **JavaScript orchestration script**, and a separate runtime executes it in the background—spawning dozens to hundreds of sub-agents deterministically while your session stays responsive.
 
 <div align="center">
 
@@ -1238,13 +1266,13 @@ For a quick isolated task—"review this file," "summarize these logs"—a plain
 
 ### Triggering a Workflow
 
-Workflows are **opt-in by design**—they can spawn many agents and burn serious tokens, so Claude won't launch one unless you ask:
+Workflows are **opt-in by design**, because they can spawn many agents and burn serious tokens. On Pro, first turn them on from the Dynamic workflows row in `/config`. Then:
 
 | Method               | How                                                                       |
 | -------------------- | ------------------------------------------------------------------------- |
 | **One-off**          | Include the keyword `ultracode` in your prompt                            |
-| **Session-wide**     | `/effort ultracode` — every substantive task gets workflow treatment      |
-| **In your own words**| "use a workflow", "fan out agents", "orchestrate this with sub-agents"    |
+| **Session-wide**     | `/effort ultracode` — Claude plans a workflow for every substantive task, at your current effort level. Turn off with `/effort ultracode off` |
+| **In your own words**| "use a workflow to...", "run a workflow that..."                          |
 | **Saved workflow**   | `/<workflow-name>` from `.claude/workflows/` or `~/.claude/workflows/`    |
 | **Bundled**          | `/deep-research <question>`                                               |
 
@@ -1252,7 +1280,7 @@ Workflows are **opt-in by design**—they can spawn many agents and burn serious
 ultracode: audit every endpoint under src/routes/ for missing auth checks
 ```
 
-> 💡 Typed `ultracode` by accident? Press `Option+W` / `Alt+W` to dismiss it.
+> 💡 Typed `ultracode` by accident? Press Backspace right after the word, or `Alt+W` (`Option+W` on macOS with Option as Meta). The keyword only works in prompts you type yourself, not in `claude -p` or scheduled prompts.
 
 ### Anatomy of a Workflow Script
 
@@ -1266,13 +1294,14 @@ export const meta = {
 }
 
 phase('Find')
-const findings = await parallel(routes.map(r => () =>
-  agent(`Check ${r} for missing auth checks`, { phase: 'Find' })))
+// args: the list of route files you pass when running the workflow
+const findings = await parallel(args.map(file => () =>
+  agent(`Check ${file} for missing auth checks`, { label: file })))
 
 phase('Verify')
 // every finding gets an independent skeptic before it reaches the report
 const confirmed = await parallel(findings.filter(Boolean).map(f => () =>
-  agent(`Try to refute this finding: ${f}`, { phase: 'Verify' })))
+  agent(`Try to refute this finding: ${f}`)))
 
 return confirmed
 ```
@@ -1281,29 +1310,30 @@ return confirmed
 | ------------ | -------------------------------------------------------------------- |
 | `agent()`    | Spawn one sub-agent; can return validated JSON via a schema          |
 | `parallel()` | Run tasks concurrently, wait for all (a barrier)                     |
-| `pipeline()` | Stream items through stages with no barrier—fastest for multi-stage  |
+| `pipeline()` | Run an agent for each item in a list                                 |
 | `phase()` / `log()` | Group progress / narrate status in the UI                      |
-| `args` / `budget` | Input parameters / token-budget tracking                        |
+| `args`       | Input you pass when running a saved workflow                         |
 
 The killer pattern this enables is **adversarial verification**: one wave of agents finds issues, a second wave of independent skeptics tries to refute each finding, and only survivors reach you. That's how workflow-driven reviews avoid plausible-but-wrong findings.
 
 ### Monitoring and Reusing
 
-- **`/workflows`** shows live progress: phases, per-agent token usage, elapsed time. From there you can pause (`p`), stop (`x`), or **save the run's script (`s`)**.
+- **`/workflows`** shows live progress: each phase with its agent counts. Drill in to see an agent's prompt, tool calls, and result. From there you can pause (`p`), stop (`x`), or **save the run's script (`s`)**.
 - Saved scripts land in `.claude/workflows/` (project, shared via git) or `~/.claude/workflows/` (personal) and become `/commands`.
-- Interrupted runs are **resumable in the same session**—completed agents return cached results; only the rest re-run.
+- Interrupted runs are **resumable in the same session**: press `p` in `/workflows`. Completed agents usually return their saved results, and the rest run again.
 
 ### Guardrails & Cost
 
 | Guardrail                  | Detail                                                          |
 | -------------------------- | ---------------------------------------------------------------- |
-| Concurrency cap            | ~16 agents at once (queued beyond that)                          |
+| Concurrency cap            | Up to 16 agents at once by default, fewer on machines with few CPUs |
 | Per-run cap                | 1,000 agents total—a runaway-loop backstop                       |
-| Approval prompt            | Every run shows planned phases before starting                   |
-| Worktree isolation         | `isolation: 'worktree'` gives agents separate git worktrees when they edit the same files in parallel |
-| Kill switch                | `"disableWorkflows": true` in settings, or `CLAUDE_CODE_DISABLE_WORKFLOWS=1` |
+| Approval prompt            | Depends on your permission mode. **Auto:** first launch only, and skipped with ultracode on. **Manual / accept edits:** every run, unless you choose "don't ask again" for a saved workflow. **Bypass permissions:** never |
+| Size guideline             | Claude aims for fewer than 10 agents by default (5 on Pro). Change it with `/config workflowSizeGuideline=small`. It's advice, not a cap |
+| Isolated copies            | Ask for each agent to work "in its own isolated copy" when agents edit files in parallel |
+| Kill switch                | The `/config` toggle, `"disableWorkflows": true` in settings, or `CLAUDE_CODE_DISABLE_WORKFLOWS=1` |
 
-> ⚠️ **Workflows are token-hungry by nature.** A single run can use more tokens than a full day of normal sessions. Start with a narrow slice (one directory, one question) to gauge spend before pointing a workflow at the whole repo. `/workflows` shows you the bill as it accumulates.
+> ⚠️ **Workflows are token-hungry by nature.** A single run can use far more tokens than doing the same task in conversation, and it counts toward your plan limits. Start with a narrow slice (one directory, one question) to gauge spend before pointing a workflow at the whole repo. You can stop a run from `/workflows` at any time and usually keep the completed work.
 
 > 📝 **Proof of scale:** the Bun runtime's Zig→Rust migration—roughly 750,000 lines in 11 days—was driven by dynamic workflows running hundreds of parallel agents in isolated worktrees.
 
@@ -1326,7 +1356,7 @@ The killer pattern this enables is **adversarial verification**: one wave of age
 
 ## Hooks
 
-Hooks are **deterministic guardrails**—they always run when triggered, no exceptions. Unlike CLAUDE.md rules (suggestions) or Skills (AI-driven), hooks execute automatically on specific events.
+Hooks are **deterministic guardrails**—they run every time their event fires, whatever Claude decides. Unlike CLAUDE.md rules (suggestions) or Skills (AI-driven), hooks execute automatically on specific events.
 
 ### The Key Distinction
 
@@ -1340,43 +1370,65 @@ Hooks are **deterministic guardrails**—they always run when triggered, no exce
 
 ### Privacy Advantage
 
-Hooks run **locally on your machine**. No data leaves your environment—ideal for sensitive infrastructure code, proprietary business logic, and compliance-restricted environments.
+**Command hooks**, the type used in this guide, run as local scripts on your machine, and send nothing anywhere unless your script does. That suits sensitive infrastructure code, proprietary business logic, and compliance-restricted environments.
+
+> 📝 Other hook types do send data out: `http` hooks post the event to a URL, `prompt` and `agent` hooks send it to a Claude model, and `mcp_tool` hooks call a tool on an MCP server.
 
 ### Hook Events
 
+These are the ones you'll reach for most. The [full list](https://code.claude.com/docs/en/hooks) has more than 30.
+
 | Event                | When It Fires                    | Common Uses                         |
 | -------------------- | -------------------------------- | ----------------------------------- |
-| `SessionStart`       | Claude Code starts               | Load environment, validate setup    |
+| `SessionStart`       | A session begins or resumes      | Load environment, validate setup    |
 | `UserPromptSubmit`   | Before processing prompt         | Enrich or validate user input       |
 | `PreToolUse`         | Before tool executes             | Block dangerous ops, modify inputs  |
 | `PostToolUse`        | After tool succeeds              | Run linters, validators, formatters |
 | `PostToolUseFailure` | After tool fails                 | Error handling, cleanup             |
-| `PermissionRequest`  | Permission prompt shown          | Auto-approve/deny based on patterns |
+| `PermissionRequest`  | A tool call needs a permission decision | Auto-approve/deny based on patterns |
+| `PermissionDenied`   | Auto mode denies a tool call     | Log denials, let Claude retry       |
 | `Stop`               | Claude finishes turn             | Final quality checks                |
-| `SubagentStart`      | Spawning a sub-agent             | Track launches, enforce limits      |
+| `SubagentStart`      | Spawning a sub-agent             | Track launches, add context         |
 | `SubagentStop`       | Sub-agent completes              | Coordinate between agents           |
 | `PreCompact`         | Before context compaction        | Preserve critical info              |
-| `Setup`              | With `--init` or `--maintenance` | One-time setup tasks                |
+| `Setup`              | With `--init-only`, or `-p` with `--init` / `--maintenance` | One-time setup in CI or scripts |
 | `Notification`       | Claude sends notifications       | Custom alerts (Slack, Discord)      |
 | `SessionEnd`         | Session terminates               | Cleanup tasks                       |
 
 ### Exit Codes & Decisions
 
-| Code  | Meaning                 | Claude's Response                           |
-| ----- | ----------------------- | ------------------------------------------- |
-| 0     | Allow operation         | Continues normally                          |
-| 1     | Error                   | Shows error to user, may retry              |
-| **2** | **Block with feedback** | **Stops operation, Claude adapts approach** |
+A hook can signal its decision in two ways. Pick one per hook.
 
-Hooks can also return a `permissionDecision` in their JSON output:
+**1. Exit codes**, the simple option. For `PreToolUse`:
 
-| Decision  | Effect                                        |
-| --------- | --------------------------------------------- |
-| `"allow"` | Bypass permission dialog, execute immediately |
-| `"deny"`  | Block operation, show reason to Claude        |
-| `"ask"`   | Show permission dialog to user                |
+| Code      | Meaning                 | What happens                                                    |
+| --------- | ----------------------- | --------------------------------------------------------------- |
+| 0         | No objection            | The normal permission checks still apply                        |
+| **2**     | **Block with feedback** | **The tool call is blocked and Claude sees your stderr message** |
+| Any other | Hook error              | You see a notice, but **the tool call goes ahead**              |
 
-> 💡 **Exit code 2 is your friend.** It tells Claude _why_ the operation was blocked, so it can try a different approach. Exit 1 looks like a crash.
+**2. JSON output**, for finer control. Exit 0 and print a `permissionDecision` inside `hookSpecificOutput`:
+
+```json
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PreToolUse",
+    "permissionDecision": "deny",
+    "permissionDecisionReason": "Destructive command blocked by hook"
+  }
+}
+```
+
+| Decision  | Effect                                                         |
+| --------- | -------------------------------------------------------------- |
+| `"allow"` | Skip the permission prompt (a few actions still prompt)        |
+| `"deny"`  | Block the call and show Claude the reason                      |
+| `"ask"`   | Show the permission prompt to you                              |
+| `"defer"` | Pause the call so a program running `claude -p` can answer it  |
+
+> ⚠️ **Exit 1 doesn't block anything.** A guardrail that crashes lets the action through, so use exit 2 or `"deny"` to block, and test the failure path. To make a hook that fails block the call instead, add `"onFailure": "block"` to its entry in settings (v2.1.295+).
+
+> 📝 The older top-level `{"decision": "block"}` format is deprecated for `PreToolUse`. Some other events, such as `PostToolUse` and `Stop`, still use it.
 
 ### Configuration
 
@@ -1408,20 +1460,21 @@ Hooks are defined in settings files with a clear hierarchy:
 }
 ```
 
-**Matcher patterns** use regex to match tool names:
+**Matcher patterns** filter by tool name. Plain names, or names joined with `|`, match exactly; anything with other special characters is treated as a regular expression:
 
 | Matcher               | Matches            |
 | --------------------- | ------------------ |
 | `"Read"`              | Read tool only     |
 | `"Read\|Write\|Edit"` | Any of these tools |
-| `".*"`                | All tools          |
+| `"*"`                 | All tools          |
+| `"mcp__memory__.*"`   | Every tool from the `memory` MCP server |
 | `"Bash"`              | Bash commands      |
 
-Use `/hooks` during a session for interactive management.
+Run `/hooks` during a session to browse your configured hooks. It's read-only: to change a hook, edit the settings file or ask Claude to. Changes are normally picked up without a restart. To switch all hooks off temporarily, set `"disableAllHooks": true` (this also makes `/goal` unavailable).
 
 ### Performance
 
-Hooks run synchronously—Claude waits for them. `PreToolUse` fires on _every_ tool call.
+Claude waits for hooks to finish, and hooks matching the same event run in parallel. `PreToolUse` can fire on _every_ tool call, so narrow it with a matcher. For slow jobs that don't need to block, such as a test suite, add `"async": true` to run the hook in the background.
 
 | Language | Startup Time | Best For                                        |
 | -------- | ------------ | ----------------------------------------------- |
@@ -1475,7 +1528,7 @@ For absolute restrictions (Claude can't even attempt access):
 
 ### Documentation & Guides
 
-- [Hooks Reference](https://docs.anthropic.com/en/docs/claude-code/hooks) - Complete guide to hook events and configuration
+- [Hooks Reference](https://code.claude.com/docs/en/hooks) - Complete guide to hook events and configuration
 - [YouTube Video](https://www.youtube.com/watch?v=CEODfvJLIGQ) - Hooks overview by Mervin Praison
 
 ---
@@ -1533,19 +1586,21 @@ There are two ways to pay for Claude Code, and the difference matters more than 
 
 | | **Subscription** (`/login`) | **API Key** (Claude Console) |
 | --- | --- | --- |
-| **How you pay** | Fixed monthly (Pro $20, Max $100–200) | Per token, pay-as-you-go |
-| **Limits** | 5-hour sessions + weekly caps | None—your bill is the limit |
+| **How you pay** | Fixed monthly (Pro $20, Max $100, Ultra $200) | Per token, pay-as-you-go |
+| **Limits** | Weekly limits, plus a 5-hour session limit on Pro and Max; shared with the Claude apps | No plan limits—API rate limits and any spend limit you set |
+| **Going over** | Optional usage credits, billed at API rates (`/usage-credits`) | Just keeps billing |
 | **Cost profile** | Predictable; heavy daily use is far cheaper | Bursty/occasional use can be cheaper; heavy use gets expensive fast |
-| **Remote Control, Routines, web sessions** | ✅ | ❌ Not supported |
+| **Remote Control, cloud sessions, cloud scheduled tasks** | ✅ | ❌ Not supported |
 | **Setup** | `claude` → `/login` | `export ANTHROPIC_API_KEY=...` |
 
 **Rule of thumb:** if a *human* is driving Claude Code daily, use a subscription (Max if you're heavy). An API key makes sense when *machines* drive Claude—CI pipelines, scheduled jobs, multi-tenant systems, or programmatic use through the Agent SDK—or when your usage is too occasional to justify a monthly fee.
 
-#### Gotchas Worth Knowing (June 2026)
+#### Gotchas Worth Knowing (December 2026)
 
-- **If both exist, the API key wins.** An `ANTHROPIC_API_KEY` env var takes precedence over your subscription login—you can silently burn per-token dollars while paying for Max. Run `/status` to see which is active; `unset ANTHROPIC_API_KEY` to fall back.
-- **CI without an API key:** on a subscription, `claude setup-token` generates a long-lived token (1 year) for pipelines and headless `claude -p`—no Console account needed.
-- **Non-interactive usage is splitting off:** starting June 15, 2026, subscription plans separate interactive sessions from non-interactive usage (Agent SDK, `claude -p`, GitHub Actions), which draws from a separate monthly Agent SDK credit pool—this includes `setup-token` CI pipelines.
+- **An API key in your environment can override your subscription.** Interactive sessions ask once whether to use an `ANTHROPIC_API_KEY` they find, and remember your answer. `claude -p` always uses it without asking, so scripts can burn per-token dollars while you pay for Max. Run `/status` to see which is active; `unset ANTHROPIC_API_KEY` to fall back.
+- **CI without an API key:** on a subscription, `claude setup-token` generates a long-lived token (1 year) for pipelines and headless `claude -p`—no Console account needed. Set it as `CLAUDE_CODE_OAUTH_TOKEN`. It can't start Remote Control sessions.
+- **`claude -p` still uses your plan limits.** Anthropic announced a change to how non-interactive usage is counted, then [paused it](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan) on June 15, 2026. Signed in with your plan, `claude -p` and the Agent SDK draw from the same limits as interactive sessions.
+- **Max, Ultra, and Team include monthly API credits:** $100 on Max, $200 on Ultra, and up to $500 pooled on Team. They're for [building with the Claude API and Agent SDK](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers) through a Console organization you link, using that organization's API key. They don't extend your Claude Code limits, and unused credits expire each month.
 
 #### Learning to Build with the API
 
@@ -1651,25 +1706,28 @@ For a deep dive on sandboxing Claude Code to run with minimal supervision, see:
 
 Start a task at your desk, continue it from your phone. Remote Control connects claude.ai/code or the Claude app to a session running on **your machine**—your filesystem, MCP servers, and project config stay local.
 
-|                          | Remote Control        | Claude Code on the Web |
+|                          | Remote Control        | Cloud sessions (Claude Code on the web) |
 | ------------------------ | --------------------- | ---------------------- |
 | **Where code runs**      | Your local machine    | Anthropic's cloud      |
 | **File access**          | Your local filesystem | Cloud sandbox          |
-| **MCP / Skills / Hooks** | Fully available       | Limited or unavailable |
+| **MCP / Skills / Hooks** | Your full local setup | What's committed to the repo, plus claude.ai connectors and skills |
 
 #### Starting a Remote Session
 
 ```bash
-# New session from terminal
-claude remote-control "Refactor auth module"
-
 # Mid-conversation — preserves full context
 /rc
+
+# New interactive session you can also drive remotely
+claude --remote-control "auth-refactor"   # the text is the session name, not a prompt
+
+# Server mode — waits for you to connect, can serve several sessions
+claude remote-control
 ```
 
-The terminal displays a **session URL** and **QR code** (spacebar to toggle). Open the URL in any browser, or scan with the Claude app.
+The first time, Claude Code asks you to confirm turning Remote Control on. You then get a **session URL** and a **QR code**: press spacebar to show the code in server mode, or run `/rc` again in an interactive session. Open the URL in any browser, or scan with the Claude app.
 
-> 💡 **Use `/rc` when already in a session.** `claude remote-control` starts fresh; `/rc` carries over your conversation history.
+> 💡 **Use `/rc` when already in a session.** It carries over your conversation history. It also works in the VS Code extension and the Desktop app.
 
 #### Connecting from Another Device
 
@@ -1677,26 +1735,31 @@ The terminal displays a **session URL** and **QR code** (spacebar to toggle). Op
 | ---------------- | --------------------------------------------------------- |
 | **Session URL**  | Open in any browser                                       |
 | **QR code**      | Scan with the Claude app (iOS/Android)                    |
-| **Session list** | Find in claude.ai/code — remote sessions show a green dot |
+| **Session list** | Find it by name in claude.ai/code or the app's Code tab    |
 
 Messages stay in sync across all connected devices — terminal, browser, and phone interchangeably.
 
-#### Flags (CLI only, not available with `/rc`)
+#### Flags for `claude remote-control`
 
-| Flag                         | Purpose                                       |
-| ---------------------------- | --------------------------------------------- |
-| `--name "text"`              | Custom session title in session list          |
-| `--verbose`                  | Detailed connection logs                      |
-| `--sandbox` / `--no-sandbox` | Filesystem/network isolation (off by default) |
+| Flag                       | Purpose                                                          |
+| -------------------------- | ---------------------------------------------------------------- |
+| `--name "text"`            | Custom session title in session list                             |
+| `--spawn <mode>`           | `same-dir` (default), `worktree` (each new session gets its own), or `session` (one only) |
+| `--capacity <N>`           | Maximum concurrent sessions (default 32)                         |
+| `--permission-mode <mode>` | Starting [permission mode](#human-in-the-loop-permission-modes)  |
+| `--continue`               | Bring back the session the last server here started with         |
+| `--verbose`                | Detailed connection logs                                         |
+
+> 📝 `--sandbox` and `--no-sandbox` were removed in v2.1.300. Turn on [sandboxing](https://code.claude.com/docs/en/sandboxing) in a settings file instead.
 
 #### Resilience & Limitations
 
 | Behavior                        | Details                      |
 | ------------------------------- | ---------------------------- |
 | Sleep/wake, brief network drops | Auto-reconnects              |
-| ~10 min without network         | Process exits                |
-| Machine powers off              | Session ends — must restart  |
-| Concurrent sessions             | One per Claude Code instance |
+| ~10 min without network         | Server mode exits; an interactive session keeps retrying |
+| Terminal closed or machine off  | Session goes offline. Bring it back with `claude --continue`, or for server mode, `claude remote-control` in the same directory within about 4 hours |
+| Concurrent sessions             | One per interactive session; several in server mode |
 
 #### When to Use (and When Not To)
 
@@ -1710,9 +1773,9 @@ Messages stay in sync across all connected devices — terminal, browser, and ph
 
 | Requirement         | Details                                          |
 | ------------------- | ------------------------------------------------ |
-| **Plan**            | Pro, Max, Team, or Enterprise                    |
+| **Plan**            | Pro, Max, Ultra, Team, or Enterprise. On Team and Enterprise, an Owner must enable it first |
 | **Auth**            | Logged in via `/login` — API keys not supported  |
-| **Workspace trust** | Run `claude` in your project at least once first |
+| **Workspace trust** | Accept the trust prompt for the directory the first time |
 
 > 💡 **Tip:** Run `/rename` before `/rc` to give your session a descriptive name in the session list.
 
@@ -1721,7 +1784,7 @@ Messages stay in sync across all connected devices — terminal, browser, and ph
 | Practice                                           | Why                               |
 | -------------------------------------------------- | --------------------------------- |
 | Give detailed instructions before stepping away    | Less course-correction from phone |
-| Set up MCP servers before going remote             | Can't add servers from mobile     |
+| Set up local MCP servers before going remote       | Adding them needs your terminal   |
 | Use `/rc` mid-session, not `claude remote-control` | Preserves context                 |
 | Name sessions descriptively                        | Easy to find later                |
 
