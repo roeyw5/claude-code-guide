@@ -191,13 +191,12 @@ Model choice is one of the highest-leverage decisions you make in Claude Code—
 | Well-scoped work: targeted bug fixes, clear specs     | **Sonnet 5.6**                             |
 | Ambiguous multi-day work where you'd normally break it up for a human | **Fable 5.2**              |
 | Quick edits, lint fixes, simple transformations       | **Haiku 5.5**                              |
-| Heavy planning, routine execution                     | **`opusplan`** (hybrid—see below)          |
 | [Sub-agent](#sub-agents) fan-out workers              | **Haiku** workers, big-model orchestrator  |
 
 **Two mental shortcuts:**
 
 1. **Match the model to the ambiguity, not the size.** A 500-line mechanical rename is a Haiku/Sonnet job. A 10-line fix that requires understanding *why* the system behaves this way is an Opus/Fable job.
-2. **Pay for the plan, not the typing.** Most of the value of a big model is in the decisions, not the code generation. That's exactly what `opusplan` exploits.
+2. **Pay for the decisions, not the typing.** Most of a big model's value is in judgment, not code generation. Keep it on the hard choices and hand routine execution to [sub-agents on a cheaper model](#models-for-sub-agents).
 
 #### Fable 5.2 and Mythos 5.2
 
@@ -231,9 +230,6 @@ Useful aliases beyond the basics:
 | `default`    | Clears your override—reverts to your plan's recommended model         |
 | `best`       | Same model as `opus`                                                  |
 | `opus[1m]` / `sonnet[1m]` | Only matter on Opus 4.6 / Sonnet 4.6—newer models have the 1M window built in |
-| `opusplan`   | **Hybrid:** Opus while in [Plan Mode](#plan-mode), auto-switches to Sonnet for execution |
-
-> 💡 **`opusplan` is a great money-saver on plan-heavy work.** You get Opus-quality architectural thinking during planning, then execution at half the token price. The plan is where model quality matters most.
 
 ### Effort Levels
 
