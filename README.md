@@ -175,6 +175,7 @@ Model choice is one of the highest-leverage decisions you make in Claude Code—
 | **Haiku 5.5**  | `haiku`  | From $0.10 / $0.50          | 1M      | `medium`       | Fastest and cheapest. Simple tasks, sub-agent workers              |
 
 > 📝 **The fine print:**
+>
 > - **Haiku 5.5 pricing** rises to $0.50 / $2.50 on requests with prompts over 100K tokens.
 > - **Default effort** is what *Claude Code* uses. Calling the API directly, Fable 5.2 defaults to `high`.
 > - **On Bedrock, Google Cloud, Foundry, and Claude Platform on AWS,** the `haiku` alias still points to Haiku 4.5.
@@ -213,7 +214,7 @@ So for practical purposes: **Fable 5.2 is the one you choose in Claude Code** (`
 
 **Where Fable 5.2 actually earns its price:** demanding reasoning and agent sessions that run for hours. It costs twice as much as Opus 5.6, so try Opus at a higher [effort level](#effort-levels) first and move up only if that still falls short—which is exactly why the decision guide above doesn't default to it.
 
-> ⚠️ **Fable on subscriptions:** Max and Ultra plans, plus Premium seats on Team/Enterprise, can spend up to **50% of their weekly limits** on Fable models. On Pro and on Standard seats, Fable isn't included and bills to usage credits (pay-as-you-go credits, separate from your plan limits)—budget accordingly before pointing long autonomous runs at it. Details: [Claude Fable models on your plan](https://support.claude.com/en/articles/15424964-claude-fable-models-on-your-plan).
+> ⚠️ **Fable on subscriptions:** Max and Ultra plans, plus Premium seats on Team and seat-based Enterprise plans, can spend up to **50% of their weekly limits** on Fable models. On Pro and on Standard seats, Fable isn't included and bills to usage credits (pay-as-you-go credits, separate from your plan limits)—budget accordingly before pointing long autonomous runs at it. Details: [Claude Fable models on your plan](https://support.claude.com/en/articles/15424964-claude-fable-models-on-your-plan).
 
 ### Switching Models
 
@@ -1549,7 +1550,7 @@ There are two ways to pay for Claude Code, and the difference matters more than 
 | | **Subscription** (`/login`) | **API Key** (Claude Console) |
 | --- | --- | --- |
 | **How you pay** | Fixed monthly (Pro $20, Max $100, Ultra $200) | Per token, pay-as-you-go |
-| **Limits** | 5-hour sessions + weekly caps | None—your bill is the limit |
+| **Limits** | 5-hour sessions + weekly caps (Ultra: weekly cap only) | None—your bill is the limit |
 | **Cost profile** | Predictable; heavy daily use is far cheaper | Bursty/occasional use can be cheaper; heavy use gets expensive fast |
 | **Remote Control, Routines, web sessions** | ✅ | ❌ Not supported |
 | **Setup** | `claude` → `/login` | `export ANTHROPIC_API_KEY=...` |
