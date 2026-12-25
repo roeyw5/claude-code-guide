@@ -174,9 +174,13 @@ Model choice is one of the highest-leverage decisions you make in Claude Code—
 | **Sonnet 5.6** | `sonnet` | $2 / $10                    | 1M      | `medium`       | Best speed/intelligence balance for well-scoped work               |
 | **Haiku 5.5**  | `haiku`  | From $0.10 / $0.50          | 1M      | `medium`       | Fastest and cheapest. Simple tasks, sub-agent workers              |
 
-> 📝 **The fine print:** Haiku 5.5 costs more ($0.50 / $2.50) on requests with prompts over 100K tokens. Default effort is what *Claude Code* uses—calling the API directly, Fable 5.2 defaults to `high`. On Bedrock, Google Cloud, Foundry, and Claude Platform on AWS, the `haiku` alias still points to Haiku 4.5. And although the window is 1M, sessions auto-compact near 400K tokens by default; `/autocompact 1M` lifts that.
+> 📝 **The fine print:**
+> - **Haiku 5.5 pricing** rises to $0.50 / $2.50 on requests with prompts over 100K tokens.
+> - **Default effort** is what *Claude Code* uses. Calling the API directly, Fable 5.2 defaults to `high`.
+> - **On Bedrock, Google Cloud, Foundry, and Claude Platform on AWS,** the `haiku` alias still points to Haiku 4.5.
+> - **The window is 1M, but sessions auto-compact near 400K tokens** by default. `/autocompact 1M` lifts that.
 
-> 📝 Opus 5.6 is the default model on Pro, Max, Ultra, Team, and API accounts (Enterprise defaults to Opus 5.5). On a subscription you don't pay the per-token prices directly—they matter when using an API key or usage credits. See [API Key vs Subscription](#api-key-vs-subscription).
+> 📝 Opus 5.6 is the default model on Pro, Max, Ultra, Team, and API accounts (Enterprise defaults to Opus 5.5, Microsoft Foundry to Sonnet 5.6). On a subscription you don't pay the per-token prices directly—they matter when using an API key or usage credits. See [API Key vs Subscription](#api-key-vs-subscription).
 
 ### The Decision Guide
 
@@ -200,22 +204,22 @@ Fable 5.2 and Mythos 5.2 (both released November 9, 2026) are **the same underly
 
 | | Fable 5.2 | Mythos 5.2 |
 | --- | --- | --- |
-| **Who gets it** | Everyone (API, Claude Code, major cloud platforms) | Organizations verified through Anthropic's programs, such as the [Cyber Verification Program](https://support.claude.com/articles/14604842) |
+| **Who gets it** | Generally available (API, Claude Code, major cloud platforms) | Organizations verified through Anthropic's programs, such as the [Cyber Verification Program](https://support.claude.com/articles/14604842) |
 | **Specs & pricing** | 1M context, $8/$40 per million tokens | Identical |
 
 So for practical purposes: **Fable 5.2 is the one you choose in Claude Code** (`/model fable`). It's never the default on any plan—you always opt in.
 
-**When a safety classifier triggers**—most often on cybersecurity or biology content—Claude Code doesn't just stop. It re-runs the request on a **fallback model** (from Fable 5.2, that's Opus 4.8 for cybersecurity and Opus 5 for biology) and shows a notice. The session then *stays* on the fallback model, so run `/model` to switch back. Opus 5.6 and Sonnet 5.6 have classifiers and fallbacks too.
+**When a safety classifier triggers**—most often on cybersecurity or biology content—Claude Code doesn't just stop. It re-runs the request on a **fallback model** (on the Anthropic API, Fable 5.2 falls back to Opus 4.8 for cybersecurity and Opus 5 for biology) and shows a notice. The first time, it may ask whether to switch automatically. The session then *stays* on the fallback model, so run `/model` to switch back. Opus 5.6 and Sonnet 5.6 have classifiers and fallbacks too.
 
 **Where Fable 5.2 actually earns its price:** demanding reasoning and agent sessions that run for hours. It costs twice as much as Opus 5.6, so try Opus at a higher [effort level](#effort-levels) first and move up only if that still falls short—which is exactly why the decision guide above doesn't default to it.
 
-> ⚠️ **Fable on subscriptions:** Max, Ultra, and Premium seats can spend up to **50% of their weekly limits** on Fable models. On Pro and Standard seats, Fable isn't included and bills to usage credits (pay-as-you-go credits, separate from your plan limits)—budget accordingly before pointing long autonomous runs at it. Details: [Claude Fable models on your plan](https://support.claude.com/en/articles/15424964-claude-fable-models-on-your-plan).
+> ⚠️ **Fable on subscriptions:** Max and Ultra plans, plus Premium seats on Team/Enterprise, can spend up to **50% of their weekly limits** on Fable models. On Pro and on Standard seats, Fable isn't included and bills to usage credits (pay-as-you-go credits, separate from your plan limits)—budget accordingly before pointing long autonomous runs at it. Details: [Claude Fable models on your plan](https://support.claude.com/en/articles/15424964-claude-fable-models-on-your-plan).
 
 ### Switching Models
 
 ```bash
 /model            # interactive picker (Enter = save as default, s = this session only)
-/model sonnet     # switch by alias
+/model sonnet     # switch by alias (also saves as default)
 claude --model opus   # set at launch
 ```
 
@@ -256,14 +260,14 @@ All four current models support every level (older ones may not: Haiku 4.5 has n
 
 Fast mode is **not a smaller model**—it's the same model served up to 2.5x faster, at 2x the price. Toggle it with `/fast`.
 
-| Model        | Fast Mode Price (in/out per Mtok) |
-| ------------ | --------------------------------- |
-| **Fable 5.2** | $16 / $80                        |
-| **Opus 5.5** | $8 / $40                          |
+| Model         | Fast Mode Price (in/out per Mtok) |
+| ------------- | --------------------------------- |
+| **Fable 5.2** | $16 / $80                         |
+| **Opus 5.5**  | $8 / $40                          |
 
 Fast Opus 5.5 costs the same as Fable 5.2 at standard speed, so at that rate, decide whether you want speed or capability.
 
-> ⚠️ **Opus 5.6 doesn't have fast mode yet** on the Anthropic API or subscriptions. With fast mode on, new sessions that would default to Opus 5.6 start on Opus 5.5 instead; if you pick Opus 5.6 yourself, it runs at standard speed.
+> ⚠️ **Opus 5.6 doesn't have fast mode yet** on the Anthropic API or subscriptions. With fast mode on, new sessions that would default to Opus 5.6 start on Opus 5.5 instead; if you pick Opus 5.6 yourself, it runs at standard speed. Turning on `/fast` from most models without fast mode (like Sonnet) also switches you to Opus 5.5.
 
 | ✅ Use Fast Mode For                  | ❌ Skip It For                          |
 | ------------------------------------- | --------------------------------------- |
@@ -279,7 +283,7 @@ Each [sub-agent](#sub-agents) can declare its own model in frontmatter (`model: 
 
 ### Plan Limits and Model Choice
 
-On Pro/Max plans, usage limits are shared between claude.ai chat and Claude Code, and bigger models consume them faster. Max plans have a weekly limit across all models plus a separate one for Fable—so if you hit only the Fable cap, you can keep working on Opus, Sonnet, or Haiku. Check `/usage` before a long Opus/Fable session.
+On Pro/Max/Ultra plans, usage limits are shared between claude.ai chat and Claude Code, and bigger models consume them faster. On Max and Ultra, Fable can use up to half of the weekly limit—so if you hit only the Fable cap, you can keep working on Opus, Sonnet, or Haiku. Check `/usage` before a long Opus/Fable session.
 
 ### Documentation & Guides
 
@@ -486,7 +490,7 @@ Long conversations accumulate assumptions that become problems:
 
 > 💡 **/clear keeps your rules.** It wipes chat history but does NOT forget what's in CLAUDE.md. Your project configuration stays intact—only the conversation resets.
 
-> ⚠️ **Auto-compaction:** Claude Code compacts automatically as you approach the context limit (95% by default—see [Settings Optimization](#settings-optimization) to trigger it earlier). This can interrupt your flow—use `/clear` proactively between tasks to avoid it.
+> ⚠️ **Auto-compaction:** Claude Code compacts automatically (near 400K tokens by default on current 1M-window models—see [Settings Optimization](#settings-optimization) to trigger it earlier). This can interrupt your flow—use `/clear` proactively between tasks to avoid it.
 
 ### /compact vs /clear
 
@@ -1544,7 +1548,7 @@ There are two ways to pay for Claude Code, and the difference matters more than 
 
 | | **Subscription** (`/login`) | **API Key** (Claude Console) |
 | --- | --- | --- |
-| **How you pay** | Fixed monthly (Pro $20, Max $100–200) | Per token, pay-as-you-go |
+| **How you pay** | Fixed monthly (Pro $20, Max $100, Ultra $200) | Per token, pay-as-you-go |
 | **Limits** | 5-hour sessions + weekly caps | None—your bill is the limit |
 | **Cost profile** | Predictable; heavy daily use is far cheaper | Bursty/occasional use can be cheaper; heavy use gets expensive fast |
 | **Remote Control, Routines, web sessions** | ✅ | ❌ Not supported |
@@ -1599,10 +1603,10 @@ Claude defaults to reading **25,000 tokens** per file. Most source files are wel
 
 #### Earlier Context Compaction
 
-Claude automatically compacts (summarizes and compresses) the conversation when it reaches **95%** of the context window. The problem is that output quality can start degrading before that threshold — Claude is already struggling with a bloated context by the time compaction kicks in. Lowering this triggers compaction earlier, keeping the working context cleaner.
+Claude automatically compacts (summarizes and compresses) the conversation near **400K tokens** by default on current 1M-window models. The problem is that output quality can start degrading before that threshold — Claude is already struggling with a bloated context by the time compaction kicks in. Lowering the window (minimum 100K tokens) triggers compaction earlier, keeping the working context cleaner.
 
 ```json
-"autoCompactPercentageOverride": 75
+"autoCompactWindow": 200000
 ```
 
 #### Disable Git Attribution
@@ -1630,7 +1634,7 @@ Claude deletes conversation history after **30 days** by default. If you want to
 | -------------------------------- | ------------- | ------------------------------ |
 | `terminalOutputLimit`            | 30,000 chars  | `150000`                       |
 | `fileTokenLimit`                 | 25,000 tokens | `100000`                       |
-| `autoCompactPercentageOverride`  | 95%           | `75`                           |
+| `autoCompactWindow`              | ~400K tokens  | `200000`                       |
 | `attribution`                    | Enabled       | `{"commit": "", "pr": ""}`     |
 | `cleanupPeriodDays`              | 30 days       | `365` (or `0` to disable)      |
 
@@ -1640,7 +1644,7 @@ All five together in `~/.claude/settings.json`:
 {
   "terminalOutputLimit": 150000,
   "fileTokenLimit": 100000,
-  "autoCompactPercentageOverride": 75,
+  "autoCompactWindow": 200000,
   "attribution": {
     "commit": "",
     "pr": ""
