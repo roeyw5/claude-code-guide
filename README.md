@@ -10,7 +10,7 @@
 
 **A comprehensive guide to Claude Code—Anthropic's agentic coding tool.**
 
-[Getting Started](#what-is-claude-code) • [Models](#choosing-the-right-model) • [Memory](#claudemd-memory--configuration) • [Context](#context-management) • [Plan Mode](#plan-mode) • [Goals & Loops](#goals--loops-working-autonomously) • [Skills](#skills) • [Sub-Agents](#sub-agents) • [Workflows](#dynamic-workflows) • [Hooks](#hooks) • [Going Deeper](#going-deeper) • [Bonus Features](#bonus-features)
+[Getting Started](#what-is-claude-code) • [Models](#choosing-the-right-model) • [Memory](#claudemd-memory--configuration) • [Context](#context-management) • [Goals & Loops](#goals--loops-working-autonomously) • [Skills](#skills) • [Sub-Agents](#sub-agents) • [Workflows](#dynamic-workflows) • [Hooks](#hooks) • [Going Deeper](#going-deeper) • [Bonus Features](#bonus-features)
 
 </div>
 
@@ -22,17 +22,16 @@
 2. [Choosing the Right Model](#choosing-the-right-model)
 3. [CLAUDE.md: Memory & Configuration](#claudemd-memory--configuration)
 4. [Context Management](#context-management)
-5. [Plan Mode](#plan-mode)
-6. [Goals & Loops: Working Autonomously](#goals--loops-working-autonomously)
-7. [Extending Claude Code](#extending-claude-code)
+5. [Goals & Loops: Working Autonomously](#goals--loops-working-autonomously)
+6. [Extending Claude Code](#extending-claude-code)
     - [Skills](#skills)
     - [Sub-Agents](#sub-agents)
     - [Dynamic Workflows](#dynamic-workflows)
     - [Hooks](#hooks)
-8. [Going Deeper](#going-deeper)
+7. [Going Deeper](#going-deeper)
     - [MCP: Model Context Protocol](#mcp-model-context-protocol)
     - [API Key vs Subscription](#api-key-vs-subscription)
-9. [Bonus Features](#bonus-features)
+8. [Bonus Features](#bonus-features)
     - [Settings Optimization](#settings-optimization)
     - [Sandboxing](#sandboxing)
     - [Remote Control](#remote-control)
@@ -56,7 +55,6 @@ Claude Code runs in two main ways: the **CLI** in your terminal, and the officia
 | --- | --- | --- |
 | **Reviewing changes** | Text diffs in the terminal | Native side-by-side diff viewer |
 | **Giving context** | Type file paths | `@file.ts#5-10` mentions; your editor selection is shared automatically |
-| **Plan Mode** | Plan as terminal text | Plan opens as a markdown doc you can comment on inline |
 | **Checkpoints** | `/rewind` command | Hover any message to rewind code or fork the conversation |
 | **Commands & skills** | Full set | Subset (type `/` to see what's available) |
 | **Automation** | Headless `claude -p`, JSON output, CI pipelines | Not available |
@@ -406,66 +404,9 @@ Context resets when you start a new chat, but **files persist**. Ask Claude once
 
 ---
 
-## Plan Mode
-
-In Plan Mode, Claude researches first and presents a plan, and doesn't start editing your files until you approve it. Think of it as "architect mode": changing direction is cheap before any code is written.
-
-### When to Use Plan Mode
-
-Use it for multi-file changes, complex refactoring, architecture decisions, and unfamiliar codebases. Skip it for quick fixes and changes you already understand well.
-
-### How It Works
-
-In Plan Mode, Claude has access to **read-only tools only**:
-
-| ✅ Available (Read-Only)   | ❌ Blocked (Write)        |
-| -------------------------- | ------------------------- |
-| Read files                 | Edit/Write files          |
-| Directory listings (LS)    | Bash commands             |
-| Grep/Glob searches         | File creation             |
-| Web search/fetch           | Any state-modifying tools |
-| Task (research sub-agents) | [MCP](#mcp-model-context-protocol) tools that modify |
-
-Claude researches, analyzes, and creates a plan—then waits for your approval before touching anything.
-
-### Activating Plan Mode
-
-| Method                 | How                                                           |
-| ---------------------- | ------------------------------------------------------------- |
-| **During a session**   | Press `Shift+Tab` twice (cycles: Normal → Auto-Accept → Plan) |
-| **Start in Plan Mode** | `claude --permission-mode plan`                               |
-| **Headless query**     | `claude --permission-mode plan -p "Analyze the auth system"`  |
-
-**Visual indicator:** When Plan Mode is active, you'll see `⏸ plan mode on` at the bottom of the terminal.
-
-### The Plan Mode Workflow
-
-<div align="center">
-
-![Plan Mode Workflow](images/plan-mode-workflow.png)
-
-</div>
-
-### Example: Planning a Refactor
-
-```
-> I need to refactor our authentication system to use OAuth2.
-> Create a detailed migration plan.
-```
-
-Claude reads the existing code, identifies the files involved, and presents a step-by-step plan. Push on it before you approve: "What about backward compatibility?", "What's the rollback strategy?", "What are other approaches?" Save plans worth keeping to a file such as `docs/PLAN.md`.
-
-> 💡 For large features, Plan Mode works well inside spec-driven development (Spec Kit, BMAD): the spec covers the whole project, and Plan Mode covers each task in it.
-
-### Documentation & Guides
-
-- [Claude Code Common Workflows](https://code.claude.com/docs/en/common-workflows) - Official documentation including Plan Mode
-
----
-
 ## Goals & Loops: Working Autonomously
 
-Plan Mode is about supervising Claude *before* work starts. These commands go the other direction: letting Claude keep working **without you prompting every turn**. Used well, they turn "babysitting an agent" into "checking in on a colleague."
+These commands let Claude keep working **without you prompting every turn**. Used well, they turn "babysitting an agent" into "checking in on a colleague."
 
 ### /goal — Work Until a Condition Is Met
 
@@ -1498,7 +1439,7 @@ Spawn three reviewers:
 Have them each review and report findings.
 ```
 
-Teammates load your CLAUDE.md, MCP servers and skills, but not the lead's conversation, so put what they need in the prompt. For risky work, have teammates plan first. Start with three to five, and give each one different files to avoid overwrites.
+Teammates load your CLAUDE.md, MCP servers and skills, but not the lead's conversation, so put what they need in the prompt. Start with three to five teammates, and give each one different files to avoid overwrites.
 
 See the [Agent Teams documentation](https://code.claude.com/docs/en/agent-teams) for display modes, hooks, and current limitations.
 
