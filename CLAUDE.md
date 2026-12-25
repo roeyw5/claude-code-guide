@@ -8,7 +8,7 @@ A shareable collection of Claude Code skills, hooks, and educational examples. E
 
 ## Repository Structure
 
-- `README.md` — Comprehensive guide to Claude Code fundamentals (memory, context, plan mode, skills, sub-agents, hooks)
+- `README.md` — Comprehensive guide to Claude Code fundamentals (memory, context, skills, sub-agents, hooks)
 - `.claude/skills/` — Reusable skills in `<name>/SKILL.md` format, usable as `/slash-commands`
 - `.claude/agents/` — Example specialized sub-agents (e.g., `pr-reviewer`)
 - `.claude/hooks/` — Security hooks (Node.js) for blocking dangerous commands and protecting secrets
