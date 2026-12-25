@@ -157,7 +157,7 @@ The same picker (shown above) also sets **Effort**—how much reasoning Claude s
 
 ## Choosing the Right Model
 
-Model choice is one of the highest-leverage decisions you make in Claude Code—it controls speed, cost, output quality, and how much autonomy you can safely hand over. Most people either always use the biggest model (burning through limits) or always use the default (leaving capability on the table). A little intentionality goes a long way.
+Model choice is one of the highest-leverage decisions you make in Claude Code—it controls speed, cost, output quality, and how much autonomy you can safely hand over. Most people either always use the biggest model (burning through limits) or never touch the picker (overpaying for simple work). A little intentionality goes a long way.
 
 <div align="center">
 
@@ -167,54 +167,59 @@ Model choice is one of the highest-leverage decisions you make in Claude Code—
 
 ### The Current Lineup
 
-| Model          | Alias    | API Price (in/out per Mtok) | Context             | Character                                                          |
-| -------------- | -------- | --------------------------- | ------------------- | ----------------------------------------------------------------- |
-| **Fable 5**    | `fable`  | $10 / $50                   | 1M                  | Most capable. Long autonomous runs, ambiguous "figure it out" work |
-| **Opus 4.8**   | `opus`   | $5 / $25                    | 200K (1M via `opus[1m]`) | Deep reasoning, long-horizon agentic coding                  |
-| **Sonnet 4.6** | `sonnet` | $3 / $15                    | 200K (1M via `sonnet[1m]`) | Best speed/intelligence balance—the daily driver           |
-| **Haiku 4.5**  | `haiku`  | $1 / $5                     | 200K                | Fastest and cheapest. Scoped tasks, sub-agent workers              |
+| Model          | Alias    | API Price (in/out per Mtok) | Context | Default Effort | Character                                                          |
+| -------------- | -------- | --------------------------- | ------- | -------------- | ------------------------------------------------------------------ |
+| **Fable 5.2**  | `fable`  | $8 / $40                    | 1M      | `medium`       | Most capable. Long autonomous runs, ambiguous "figure it out" work |
+| **Opus 5.6**   | `opus`   | $4 / $20                    | 1M      | `medium`       | The recommended starting point—long-running agentic coding         |
+| **Sonnet 5.6** | `sonnet` | $2 / $10                    | 1M      | `medium`       | Best speed/intelligence balance for well-scoped work               |
+| **Haiku 5.5**  | `haiku`  | From $0.10 / $0.50          | 1M      | `medium`       | Fastest and cheapest. Simple tasks, sub-agent workers              |
 
-> 📝 The 1M-token window on `opus[1m]` is automatic on Max/Team/Enterprise plans. On a subscription you don't pay the per-token prices directly—they matter when using an API key or usage credits. See [API Key vs Subscription](#api-key-vs-subscription).
+> 📝 **The fine print:**
+>
+> - **Haiku 5.5 pricing** rises to $0.50 / $2.50 on requests with prompts over 100K tokens.
+> - **Default effort** is what *Claude Code* uses. Calling the API directly, Fable 5.2 defaults to `high`.
+> - **On Bedrock, Google Cloud, Foundry, and Claude Platform on AWS,** the `haiku` alias still points to Haiku 4.5.
+> - **The window is 1M, but sessions auto-compact near 400K tokens** by default. `/autocompact 1M` lifts that.
+
+> 📝 Opus 5.6 is the default model on Pro, Max, Ultra, Team, and API accounts (Enterprise defaults to Opus 5.5, Microsoft Foundry to Sonnet 5.6). On a subscription you don't pay the per-token prices directly—they matter when using an API key or usage credits. See [API Key vs Subscription](#api-key-vs-subscription).
 
 ### The Decision Guide
 
 | Task                                                  | Reach For                                  |
 | ----------------------------------------------------- | ------------------------------------------ |
-| Daily coding: features, bug fixes, moderate refactors | **Sonnet 4.6**                             |
-| Architecture decisions, root-cause debugging, complex refactors | **Opus 4.8**                     |
-| Ambiguous multi-day work where you'd normally break it up for a human | **Fable 5**                |
-| Quick edits, lint fixes, simple transformations       | **Haiku 4.5**                              |
-| Heavy planning, routine execution                     | **`opusplan`** (hybrid—see below)          |
+| Daily coding: features, moderate refactors, debugging | **Opus 5.6**                               |
+| Well-scoped work: targeted bug fixes, clear specs     | **Sonnet 5.6**                             |
+| Ambiguous multi-day work where you'd normally break it up for a human | **Fable 5.2**              |
+| Quick edits, lint fixes, simple transformations       | **Haiku 5.5**                              |
 | [Sub-agent](#sub-agents) fan-out workers              | **Haiku** workers, big-model orchestrator  |
 
 **Two mental shortcuts:**
 
 1. **Match the model to the ambiguity, not the size.** A 500-line mechanical rename is a Haiku/Sonnet job. A 10-line fix that requires understanding *why* the system behaves this way is an Opus/Fable job.
-2. **Pay for the plan, not the typing.** Most of the value of a big model is in the decisions, not the code generation. That's exactly what `opusplan` exploits.
+2. **Pay for the decisions, not the typing.** Most of a big model's value is in judgment, not code generation. Keep it on the hard choices and hand routine execution to [sub-agents on a cheaper model](#models-for-sub-agents).
 
-#### Fable 5, Mythos 5, and the "Mythos-class" Tier
+#### Fable 5.2 and Mythos 5.2
 
-Fable 5 and Mythos 5 (both released June 9, 2026) are **the same underlying model**—a fact the naming obscures. "Mythos-class" is the capability tier above Opus; the two names are two release channels of it:
+Fable 5.2 and Mythos 5.2 (both released November 9, 2026) are **the same underlying model**—a fact the naming obscures. The difference is who can use them:
 
-| | Fable 5 | Mythos 5 |
+| | Fable 5.2 | Mythos 5.2 |
 | --- | --- | --- |
-| **Who gets it** | Everyone (API, Claude Code, Bedrock, Vertex) | Approved orgs via **Project Glasswing** (cybersecurity & critical-infrastructure partners) |
-| **Safeguards** | Safety classifiers for high-risk domains (offensive cyber, biology, model distillation) | Classifiers removed for authorized use |
-| **Specs & pricing** | 1M context, $10/$50 per million tokens | Identical |
+| **Who gets it** | Generally available (API, Claude Code, major cloud platforms) | Organizations verified through Anthropic's programs, such as the [Cyber Verification Program](https://support.claude.com/articles/14604842) |
+| **Specs & pricing** | 1M context, $8/$40 per million tokens | Identical |
 
-The classifiers behave differently than you might expect: when one triggers—on average in **under 5% of sessions**—Fable 5 doesn't refuse. The request transparently **falls back to Opus 4.8** and you see a notice. For everyday coding work you'll likely never hit one.
+So for practical purposes: **Fable 5.2 is the one you choose in Claude Code** (`/model fable`). It's never the default on any plan—you always opt in.
 
-So for practical purposes: **Fable 5 is the Mythos-class model you can choose in Claude Code** (`/model fable`); Mythos 5 isn't something you'll ever see in the picker.
+**When a safety classifier triggers**—most often on cybersecurity or biology content—Claude Code doesn't just stop. It re-runs the request on a **fallback model** (on the Anthropic API, Fable 5.2 falls back to Opus 4.8 for cybersecurity and Opus 5 for biology) and shows a notice. The first time, it may ask whether to switch automatically. The session then *stays* on the fallback model, so run `/model` to switch back. Opus 5.6 and Sonnet 5.6 have classifiers and fallbacks too.
 
-**Where Fable 5 actually earns its price:** its lead over Opus 4.8 grows with task difficulty—80.3% vs ~69% on SWE-Bench Pro, and roughly double Opus 4.8's scores on frontier-coding benchmarks. On simple, scoped work the gap is small, which is exactly why the decision guide above doesn't default to it.
+**Where Fable 5.2 actually earns its price:** demanding reasoning and agent sessions that run for hours. It costs twice as much as Opus 5.6, so try Opus at a higher [effort level](#effort-levels) first and move up only if that still falls short—which is exactly why the decision guide above doesn't default to it.
 
-> ⚠️ **Pricing window:** Fable 5 is included on Pro/Max/Team/Enterprise plans at no extra cost only through **June 22, 2026**. From June 23 it moves to usage credits (pay-as-you-go credits, separate from your plan limits) at $10/$50 per million tokens—budget accordingly before pointing long autonomous runs at it.
+> ⚠️ **Fable on subscriptions:** Max and Ultra plans, plus Premium seats on Team and seat-based Enterprise plans, can spend up to **50% of their weekly limits** on Fable models. On Pro and on Standard seats, Fable isn't included and bills to usage credits (pay-as-you-go credits, separate from your plan limits)—budget accordingly before pointing long autonomous runs at it. Details: [Claude Fable models on your plan](https://support.claude.com/en/articles/15424964-claude-fable-models-on-your-plan).
 
 ### Switching Models
 
 ```bash
 /model            # interactive picker (Enter = save as default, s = this session only)
-/model sonnet     # switch by alias
+/model sonnet     # switch by alias (also saves as default)
 claude --model opus   # set at launch
 ```
 
@@ -223,36 +228,43 @@ Useful aliases beyond the basics:
 | Alias        | Behavior                                                              |
 | ------------ | --------------------------------------------------------------------- |
 | `default`    | Clears your override—reverts to your plan's recommended model         |
-| `best`       | Fable 5 if your account has access, otherwise latest Opus             |
-| `opus[1m]` / `sonnet[1m]` | Extended 1M-token context window variants                |
-| `opusplan`   | **Hybrid:** Opus while in [Plan Mode](#plan-mode), auto-switches to Sonnet for execution |
-
-> 💡 **`opusplan` is the best default for most serious work.** You get Opus-quality architectural thinking during planning, then Sonnet-priced execution. The plan is where model quality matters most.
+| `best`       | Same model as `opus`                                                  |
+| `opus[1m]` / `sonnet[1m]` | Only matter on Opus 4.6 / Sonnet 4.6—newer models have the 1M window built in |
 
 ### Effort Levels
 
 Newer models support an **effort** parameter that controls how deeply they reason—independent of which model you picked:
 
 ```bash
-/effort low|medium|high|xhigh|max    # session-level
-/effort auto                          # reset to default
+/effort                               # interactive slider
+/effort low|medium|high|xhigh|max     # set directly (saved as that model's default, except max)
+/effort auto                          # reset to the model's default
 ```
 
 | Level    | Use For                                                       |
 | -------- | ------------------------------------------------------------- |
-| `low`    | Latency-sensitive, simple tasks                                |
-| `medium` | Cost-sensitive work—trades some depth for fewer tokens         |
-| `high`   | The default—balanced                                           |
+| `low`    | Quick exchanges and small changes where you review each result |
+| `medium` | The default on all current models—day-to-day, clearly scoped work |
+| `high`   | Verification matters or edge cases are likely, e.g. fixing bugs in an existing codebase |
 | `xhigh`  | Deeper reasoning at higher token spend                         |
-| `max`    | No token constraint; session-only. Can overthink simple tasks  |
+| `max`    | Hard problems you leave Claude alone with; session-only. Prone to overthinking |
 
-Haiku doesn't support effort levels. Skills and sub-agents can pin their own level with `effort:` in frontmatter.
+All four current models support every level (older ones may not: Haiku 4.5 has no effort setting, and Opus 4.6 and Sonnet 4.6 lack `xhigh`). Skills and sub-agents can pin their own level with `effort:` in frontmatter.
 
-> 📝 You'll also see `/effort ultracode`—not a reasoning level but a session mode that combines `xhigh` reasoning with automatic multi-agent orchestration. See [Dynamic Workflows](#dynamic-workflows).
+> 📝 You'll also see `/effort ultracode`—not a reasoning level but a session mode that turns on automatic multi-agent orchestration at whatever effort level you're using. See [Dynamic Workflows](#dynamic-workflows).
 
 ### Fast Mode (`/fast`)
 
-Fast mode is **not a smaller model**—it's the same Opus served with ~2.5x faster output, at roughly 2x the price ($10/$50 per million tokens on Opus 4.8—coincidentally the same price point as Fable 5, so at that rate, decide whether you want speed or capability). Toggle it with `/fast`.
+Fast mode is **not a smaller model**—it's the same model served up to 2.5x faster, at 2x the price. Toggle it with `/fast`.
+
+| Model         | Fast Mode Price (in/out per Mtok) |
+| ------------- | --------------------------------- |
+| **Fable 5.2** | $16 / $80                         |
+| **Opus 5.5**  | $8 / $40                          |
+
+Fast Opus 5.5 costs the same as Fable 5.2 at standard speed, so at that rate, decide whether you want speed or capability.
+
+> ⚠️ **Opus 5.6 doesn't have fast mode yet** on the Anthropic API or subscriptions. With fast mode on, new sessions that would default to Opus 5.6 start on Opus 5.5 instead; if you pick Opus 5.6 yourself, it runs at standard speed. Turning on `/fast` from most models without fast mode (like Sonnet) also switches you to Opus 5.5.
 
 | ✅ Use Fast Mode For                  | ❌ Skip It For                          |
 | ------------------------------------- | --------------------------------------- |
@@ -260,21 +272,21 @@ Fast mode is **not a smaller model**—it's the same Opus served with ~2.5x fast
 | Interactive pair-coding sessions      | Batch/background work                   |
 | Time-critical fixes                   | Cost-sensitive work                     |
 
-> ⚠️ Fast mode draws from **usage credits**, not your plan limits, and enabling it mid-conversation re-caches your history at fast-mode rates—turn it on at session start if you plan to use it.
+> ⚠️ On a subscription, fast mode draws from **usage credits**, not your plan limits, and enabling it mid-conversation re-caches your history at fast-mode rates—turn it on at session start if you plan to use it.
 
 ### Models for Sub-Agents
 
-Each [sub-agent](#sub-agents) can declare its own model in frontmatter (`model: haiku | sonnet | opus | inherit`). The classic cost pattern: **orchestrator on a big model, workers on Haiku.** A review fan-out with five Haiku workers costs a fraction of the same fan-out on Opus, and for scoped tasks ("check this file for X") the quality difference is usually negligible.
+Each [sub-agent](#sub-agents) can declare its own model in frontmatter (`model: haiku | sonnet | opus | fable | inherit`). The classic cost pattern: **orchestrator on a big model, workers on Haiku.** A review fan-out with five Haiku workers costs a fraction of the same fan-out on Opus, and for scoped tasks ("check this file for X") the quality difference is usually negligible.
 
 ### Plan Limits and Model Choice
 
-On Pro/Max plans, usage limits are shared between claude.ai chat and Claude Code, and bigger models consume them faster. Max plans have separate weekly caps for all-models vs Sonnet-only—meaning Sonnet work keeps flowing even after you exhaust the Opus budget. Check `/usage` before a long Opus/Fable session.
+On Pro/Max/Ultra plans, usage limits are shared between claude.ai chat and Claude Code, and bigger models consume them faster. On Max and Ultra, Fable can use up to half of the weekly limit—so if you hit only the Fable cap, you can keep working on Opus, Sonnet, or Haiku. Check `/usage` before a long Opus/Fable session.
 
 ### Documentation & Guides
 
 - [Model Configuration](https://code.claude.com/docs/en/model-config) - Aliases, effort levels, and environment overrides
 - [Models Overview](https://platform.claude.com/docs/en/about-claude/models/overview) - Full comparison and pricing
-- [Introducing Claude Fable 5 and Claude Mythos 5](https://platform.claude.com/docs/en/about-claude/models/introducing-claude-fable-5-and-claude-mythos-5) - Launch details, classifier behavior, and API changes
+- [What's New in Claude Fable 5.2](https://platform.claude.com/docs/en/models/fable-5-2/whats-new-fable-5-2) - Breaking changes, feature support, and pricing
 - [Fast Mode](https://code.claude.com/docs/en/fast-mode) - Setup and availability details
 
 ---
@@ -860,7 +872,7 @@ When reviewing code:
 | `description`              | When to auto-trigger                                     | `Review code for quality...` |
 | `allowed-tools`            | Restrict available tools                                 | `Read, Grep, Glob`           |
 | `model`                    | Use specific model                                       | `sonnet`, `opus`, `haiku`    |
-| `effort`                   | Pin reasoning effort for this skill                      | `low`, `medium`, `high`, `xhigh` |
+| `effort`                   | Pin reasoning effort for this skill                      | `low`, `medium`, `high`, `xhigh`, `max` |
 | `argument-hint`            | Shown in autocomplete after `/name`                      | `[file-path]`                |
 | `disable-model-invocation` | User-only — no auto-trigger                              | `true`                       |
 | `user-invocable`           | Set `false` to hide from `/` menu (background knowledge) | `false`                      |
@@ -1533,8 +1545,8 @@ There are two ways to pay for Claude Code, and the difference matters more than 
 
 | | **Subscription** (`/login`) | **API Key** (Claude Console) |
 | --- | --- | --- |
-| **How you pay** | Fixed monthly (Pro $20, Max $100–200) | Per token, pay-as-you-go |
-| **Limits** | 5-hour sessions + weekly caps | None—your bill is the limit |
+| **How you pay** | Fixed monthly (Pro $20, Max $100, Ultra $200) | Per token, pay-as-you-go |
+| **Limits** | 5-hour sessions + weekly caps (Ultra: weekly cap only) | None—your bill is the limit |
 | **Cost profile** | Predictable; heavy daily use is far cheaper | Bursty/occasional use can be cheaper; heavy use gets expensive fast |
 | **Remote Control, Routines, web sessions** | ✅ | ❌ Not supported |
 | **Setup** | `claude` → `/login` | `export ANTHROPIC_API_KEY=...` |
