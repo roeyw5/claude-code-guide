@@ -388,16 +388,19 @@ project/
 ├── docs/ # Documentation
 ├── README.md # Must include: Overview, Setup, Usage
 ├── .gitignore # Standard exclusions
-└── .claudeignore # Prevent token burn
+└── .claude/settings.json # Read deny rules for secrets
 
 ### Requirements
 
 - Always include a README with setup instructions
-- Always include .gitignore and .claudeignore
+- Always include .gitignore
+- Always include .claude/settings.json with Read deny rules for secrets
 - Use consistent naming conventions throughout
 ```
 
 This eliminates project drift—every new project inherits your standards automatically.
+
+> 📝 A `.claudeignore` file [has no effect](https://code.claude.com/docs/en/permissions#read-and-edit) in Claude Code. To keep Claude out of files, use `Read(...)` rules in [`permissions.deny`](#permissionsdeny).
 
 ### Protecting Sensitive Files
 
@@ -421,7 +424,7 @@ Add rules to your global CLAUDE.md:
 - credentials.json, \*-credentials.json
 ```
 
-> ⚠️ **Important:** CLAUDE.md rules are behavioral guidelines—Claude tries to follow them, but they can be overridden under context pressure. For **hard enforcement**, use Hooks (see later) or `permissions.deny` in settings.
+> ⚠️ **Important:** CLAUDE.md rules are behavioral guidelines—Claude tries to follow them, but they can be overridden under context pressure. For **stronger enforcement**, use Hooks (see later) or [`permissions.deny`](#permissionsdeny) in settings.
 
 ### Documentation & Guides
 
@@ -475,7 +478,7 @@ Long conversations accumulate assumptions that become problems:
 
 > 💡 **/clear keeps your rules.** It wipes chat history but does NOT forget what's in CLAUDE.md. Your project configuration stays intact—only the conversation resets.
 
-> ⚠️ **Auto-compaction:** Claude Code compacts automatically as you approach the context limit (95% by default—see [Settings Optimization](#settings-optimization) to trigger it earlier). This can interrupt your flow—use `/clear` proactively between tasks to avoid it.
+> ⚠️ **Auto-compaction:** Claude Code compacts automatically as the context fills up (the threshold depends on your model—see [Settings Optimization](#settings-optimization) to trigger it earlier). This can interrupt your flow—use `/clear` proactively between tasks to avoid it.
 
 ### /compact vs /clear
 
@@ -1459,19 +1462,35 @@ Layer multiple protection mechanisms:
 | 1     | CLAUDE.md          | "Never commit secrets to git" |
 | 2     | Hook (PreToolUse)  | Block reading .env files      |
 | 3     | Hook (PostToolUse) | Run gitleaks after commits    |
-| 4     | permissions.deny   | Physically block `~/.ssh/*`   |
+| 4     | permissions.deny   | Deny `Read(~/.ssh/**)`        |
 
 #### permissions.deny
 
-For absolute restrictions (Claude can't even attempt access):
+To stop Claude's file tools from opening sensitive files, add `Read(...)` deny rules to `~/.claude/settings.json`:
 
 ```json
 {
   "permissions": {
-    "deny": ["~/.ssh/*", "~/.aws/credentials", "**/*.tfstate", "**/*.env"]
+    "deny": [
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/credentials)",
+      "Read(//**/*.tfstate)",
+      "Read(//**/*.tfstate.*)",
+      "Read(//**/*.env)",
+      "Read(//**/.env.*)"
+    ]
   }
 }
 ```
+
+- **The `Read(...)` wrapper is required.** A bare path such as `"~/.ssh/*"` blocks nothing.
+- **`~/` starts at your home directory, and `//` at the filesystem root.** `Read(//**/*.env)` therefore covers every project on your machine.
+- **`Read(//**/.env.*)` also blocks `.env.example`.** If Claude needs that file, list the real ones instead, such as `Read(//**/.env.local)`.
+- **The rules block writing too.** Claude can't edit or create a file with its Edit and Write tools if a `Read` deny rule matches the path, so you create `.env` files yourself.
+
+> ⚠️ **Deny rules are not a complete barrier.** They cover Claude's file tools and the shell file commands Claude Code recognizes, such as `cat .env`. A recursive `grep -r` or a Python script can still read the file. For operating system limits on shell commands, also [enable the sandbox](https://code.claude.com/docs/en/sandboxing) and [turn off the unsandboxed retry](https://code.claude.com/docs/en/sandbox-setup#turn-off-the-retry-with-strict-sandbox-mode).
+
+Sources: [what Read and Edit rules cover](https://code.claude.com/docs/en/permissions#what-read-and-edit-rules-cover), [how path patterns match](https://code.claude.com/docs/en/permissions#how-path-patterns-match)
 
 ### Documentation & Guides
 
@@ -1568,75 +1587,97 @@ Smaller features worth knowing about—each one optional, each one useful in the
 
 ### Settings Optimization
 
-Claude Code's defaults are conservative. These `~/.claude/settings.json` keys are worth adjusting depending on how you work.
+These `~/.claude/settings.json` keys are worth adjusting depending on how you work. Claude Code can ignore a misspelled or unknown key without a warning, so check names against the [settings reference](https://code.claude.com/docs/en/settings-reference).
 
 #### Terminal Output Limit
 
-When Claude runs a command (tests, builds, linters), it captures the terminal output so it can read the results. The default limit is **30,000 characters** — anything beyond that gets truncated. This means Claude might only see the first half of a failing test suite, miss the actual error at the bottom of a build log, or lose verbose CLI output entirely. It then makes decisions based on incomplete information.
+When a command succeeds, Claude receives up to **30,000 characters** of its output directly. Past that, the output is saved to a file, and Claude gets a short preview plus the file's path. Raise the limit if your builds or test logs often overflow it and you want Claude to read them without opening the file. The maximum is 128,000.
 
 ```json
-"terminalOutputLimit": 150000
+"bashOutputMaxChars": 100000
 ```
+
+Failed commands are different: Claude gets an excerpt of roughly 10,000 characters from the start and end of the output. Raising this setting lets the excerpt reach further into a long log, but does not make it longer.
+
+Source: [`bashOutputMaxChars`](https://code.claude.com/docs/en/settings-reference#bashoutputmaxchars), [output limits](https://code.claude.com/docs/en/tools-reference#output-limits). Requires v2.1.261 or later.
 
 #### File Read Limit
 
-Claude defaults to reading **25,000 tokens** per file. Most source files are well under that, but generated code, CloudFormation templates, bundled configs, and large data files can exceed it. When they do, Claude silently works with a truncated version of the file — it sees the beginning but not the end, which leads to incorrect edits or missed context.
+One file read returns up to a token limit, which is **25,000 or more** by default. For a larger file, Claude gets the first page with a notice that the view is partial, or an error telling it to read a portion, and it can then read the rest in pages. Raise the limit if you often work with large generated files or templates. It is an environment variable, which you can set under `env`:
 
 ```json
-"fileTokenLimit": 100000
+"env": {
+  "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "100000"
+}
 ```
+
+Source: [environment variables](https://code.claude.com/docs/en/env-vars), [large files](https://code.claude.com/docs/en/tools-reference#large-files)
 
 #### Earlier Context Compaction
 
-Claude automatically compacts (summarizes and compresses) the conversation when it reaches **95%** of the context window. The problem is that output quality can start degrading before that threshold — Claude is already struggling with a bloated context by the time compaction kicks in. Lowering this triggers compaction earlier, keeping the working context cleaner.
+Claude Code compacts (summarizes) the conversation when it fills the auto-compact window. The default window depends on the model: about 400K tokens on current models with a 1M context window, and the model's context limit on most others. Set a smaller window to compact earlier and keep the working context leaner. The value is a token count of at least 100,000, not a percentage.
 
 ```json
-"autoCompactPercentageOverride": 75
+"autoCompactWindow": 200000
 ```
+
+To change it for the current model only, run `/autocompact 200k` in a session. A window saved that way takes precedence over `autoCompactWindow` for that model.
+
+Source: [`autoCompactWindow`](https://code.claude.com/docs/en/settings-reference#autocompactwindow), [default thresholds](https://code.claude.com/docs/en/model-config#default-auto-compact-thresholds)
 
 #### Disable Git Attribution
 
-By default, Claude adds "Co-Authored-By" lines to commits and PR descriptions. This clutters your contributor graph and commit history. Set both to empty strings to disable it.
+By default, Claude adds a "Co-Authored-By" line to commits and an attribution line to PR descriptions. Commits and PRs from cloud and Remote Control sessions also get a session link. To turn off all three:
 
 ```json
 "attribution": {
   "commit": "",
-  "pr": ""
+  "pr": "",
+  "sessionUrl": false
 }
 ```
 
+Source: [`attribution`](https://code.claude.com/docs/en/settings-reference#attribution)
+
 #### Conversation History Retention
 
-Claude deletes conversation history after **30 days** by default. If you want to revisit past sessions (via `/resume`), extend this. Set to `0` to disable cleanup entirely.
+Claude Code deletes session transcripts after **30 days** by default. To revisit older sessions with `/resume`, extend this. The minimum is `1`, and `0` is rejected as invalid, so use a large number such as `3650` to keep history for about ten years.
 
 ```json
 "cleanupPeriodDays": 365
 ```
 
+Source: [`cleanupPeriodDays`](https://code.claude.com/docs/en/settings-reference#cleanupperioddays)
+
 #### Quick Reference
 
-| Setting                          | Default       | Recommended                    |
-| -------------------------------- | ------------- | ------------------------------ |
-| `terminalOutputLimit`            | 30,000 chars  | `150000`                       |
-| `fileTokenLimit`                 | 25,000 tokens | `100000`                       |
-| `autoCompactPercentageOverride`  | 95%           | `75`                           |
-| `attribution`                    | Enabled       | `{"commit": "", "pr": ""}`     |
-| `cleanupPeriodDays`              | 30 days       | `365` (or `0` to disable)      |
+| Setting                                       | Default               | Example value                                   |
+| --------------------------------------------- | --------------------- | ----------------------------------------------- |
+| `bashOutputMaxChars`                          | 30,000 chars          | `100000` (max `128000`)                         |
+| `env.CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS` | 25,000 tokens or more | `"100000"`                                      |
+| `autoCompactWindow`                           | Depends on the model  | `200000` (min `100000`)                         |
+| `attribution`                                 | Enabled               | `{"commit": "", "pr": "", "sessionUrl": false}` |
+| `cleanupPeriodDays`                           | 30 days               | `365` (min `1`)                                 |
 
 All five together in `~/.claude/settings.json`:
 
 ```json
 {
-  "terminalOutputLimit": 150000,
-  "fileTokenLimit": 100000,
-  "autoCompactPercentageOverride": 75,
+  "bashOutputMaxChars": 100000,
+  "autoCompactWindow": 200000,
   "attribution": {
     "commit": "",
-    "pr": ""
+    "pr": "",
+    "sessionUrl": false
   },
-  "cleanupPeriodDays": 365
+  "cleanupPeriodDays": 365,
+  "env": {
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "100000"
+  }
 }
 ```
+
+After editing the file, run `claude doctor` in your terminal. It lists settings with invalid values, but it does not flag unknown key names.
 
 ---
 
